@@ -1,5 +1,5 @@
 import { viewDevices, viewEventMode } from "./event-mode.js";
-import { clearUserOfflineData, flushSyncQueue, getPendingCount } from "./offline-db.js";
+import { clearUserOfflineData, enableUserOfflineData, flushSyncQueue, getPendingCount, suspendUserOfflineRefresh } from "./offline-db.js";
 import { api, beginSessionCheck, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
   confirmAction,
@@ -122,6 +122,7 @@ async function signOut({ everywhere = false } = {}) {
     } catch {}
   }
   signingOut = true;
+  suspendUserOfflineRefresh();
   const hadToken = Boolean(getToken());
   currentUser = null;
   setAccountMenu(false);
@@ -409,6 +410,7 @@ function renderSetup() {
       logoutMessage = "";
       setToken(result.token, result.expiresAt);
       currentUser = result.user;
+      enableUserOfflineData(result.user && result.user.id);
       saveCachedUser(result.token, result.user);
       go("dashboard");
       await bootApp();
@@ -494,6 +496,7 @@ function renderLogin(message = "", { turnstile = false } = {}) {
       });
       setToken(result.token, result.expiresAt);
       currentUser = result.user;
+      enableUserOfflineData(result.user && result.user.id);
       saveCachedUser(result.token, result.user);
       go("dashboard");
       await bootApp();

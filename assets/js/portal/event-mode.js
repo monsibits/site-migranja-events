@@ -992,6 +992,10 @@ if (typeof window !== "undefined" && !window.__mg_em_sync_refresh) {
       if (main) viewEventMode(main, currentEventModeUser).catch(() => {});
     }, 150);
   };
+  window.addEventListener("mg-signing-out", () => {
+    clearTimeout(refreshTimer);
+    currentEventModeUser = null;
+  });
   window.addEventListener("mg-sync-changed", (e) => {
     if (e.detail && e.detail.queued) return;
     refresh();

@@ -2,19 +2,47 @@ const DB_PREFIX = "mg_event_mode_v2_";
 const DB_VERSION = 1;
 const APP_VERSION = "v2.0-preview";
 
+// After sign-out, background refreshes must not recreate the signed-out user's database.
+const clearedUsers = new Set();
+const pendingOpens = new Map();
+
+export function enableUserOfflineData(userId) {
+  if (userId) clearedUsers.delete(String(userId));
+}
+
 function openUserDb(userId) {
-  return new Promise((resolve, reject) => {
+  const uid = String(userId || "anon");
+  if (clearedUsers.has(uid)) return Promise.resolve(null);
+  const opening = new Promise((resolve, reject) => {
     if (typeof indexedDB === "undefined") return resolve(null);
-    const req = indexedDB.open(`${DB_PREFIX}${String(userId || "anon")}`, DB_VERSION);
+    const req = indexedDB.open(`${DB_PREFIX}${uid}`, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
       if (!db.objectStoreNames.contains("bundles")) db.createObjectStore("bundles", { keyPath: "key" });
       if (!db.objectStoreNames.contains("queue")) db.createObjectStore("queue", { keyPath: "client_uuid" });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      if (clearedUsers.has(uid)) {
+        db.close();
+        resolve(null);
+        return;
+      }
+      // Close this connection if another action deletes the database.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
+  if (!pendingOpens.has(uid)) pendingOpens.set(uid, new Set());
+  pendingOpens.get(uid).add(opening);
+  opening.finally(() => pendingOpens.get(uid)?.delete(opening)).catch(() => {});
+  return opening;
+}
+
+export function suspendUserOfflineRefresh() {
+  window.dispatchEvent(new CustomEvent("mg-signing-out"));
 }
 
 function txDone(tx) {
@@ -240,11 +268,17 @@ export async function flushSyncQueue(userId, apiFn) {
 
 export async function clearUserOfflineData(userId) {
   if (!userId || typeof indexedDB === "undefined") return;
+  const uid = String(userId);
+  clearedUsers.add(uid);
+  await Promise.allSettled([...(pendingOpens.get(uid) || [])]);
   await new Promise((resolve) => {
-    const req = indexedDB.deleteDatabase(`${DB_PREFIX}${String(userId)}`);
+    const req = indexedDB.deleteDatabase(`${DB_PREFIX}${uid}`);
     req.onsuccess = () => resolve();
     req.onerror = () => resolve();
-    req.onblocked = () => resolve();
+    // Existing connections close on versionchange. Do not wait indefinitely.
+    let timer = null;
+    req.onblocked = () => { timer = setTimeout(resolve, 1000); };
+    req.addEventListener?.("success", () => clearTimeout(timer));
   });
 }
 
