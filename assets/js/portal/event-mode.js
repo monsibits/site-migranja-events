@@ -438,13 +438,13 @@ function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reloa
                 <span>
                   <strong>${esc(it.label)}</strong>
                   ${needPhoto ? `<span class="chip ${hasPhoto ? "chip-confirmed" : "chip-pending"}">${hasPhoto ? "Photo attached" : "Photo required"}</span>` : ""}
-                  ${it.note ? `<br><span class="muted tiny">Note: ${esc(it.note)}</span>` : ""}
+                  ${(it.notes || it.note) ? `<br><span class="muted tiny">Note: ${esc((it.notes || it.note))}</span>` : ""}
                   ${it.done_at ? `<br><span class="muted tiny">Ticked by ${esc(it.done_by_name || "staff")} · ${esc(formatDateTime(it.done_at))}</span>` : ""}
                 </span>
               </label>
               <div class="em-check-row__actions">
                 ${!lockedForUser ? `
-                  <button class="btn btn-ghost em-btn" type="button" data-cl-note="${esc(it.id)}" data-current-note="${esc(it.note || "")}">Note</button>
+                  <button class="btn btn-ghost em-btn" type="button" data-cl-note="${esc(it.id)}" data-current-note="${esc((it.notes || it.note) || "")}">Note</button>
                   <label class="btn btn-ghost em-btn">Photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-cl-photo="${esc(it.id)}" hidden></label>
                 ` : ""}
               </div>
