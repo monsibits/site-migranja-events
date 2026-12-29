@@ -1,9 +1,8 @@
-const CACHE_NAME = "mg-portal-shell-v2-p1";
+const CACHE_NAME = "mg-portal-shell-v2-p2";
 const SHELL_URLS = [
   "/portal/",
-  "/portal/index.html",
   "/portal/manifest.webmanifest",
-  "/portal/offline.html",
+  "/portal/offline",
   "/assets/css/styles.css",
   "/assets/css/portal.css",
   "/assets/js/portal/api.js",
@@ -22,7 +21,7 @@ const SHELL_URLS = [
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_URLS).catch(() => {}))
+      .then((cache) => cache.addAll(SHELL_URLS))
       .then(() => self.skipWaiting())
   );
 });
@@ -53,7 +52,7 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match("/portal/index.html").then((r) => r || caches.match("/portal/offline.html")))
+        .catch(() => caches.match("/portal/").then((r) => r || caches.match("/portal/offline")))
     );
     return;
   }

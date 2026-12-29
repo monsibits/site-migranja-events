@@ -1,6 +1,6 @@
 import { viewDevices, viewEventMode } from "./event-mode.js";
 import { clearUserOfflineData, flushSyncQueue, getPendingCount } from "./offline-db.js";
-import { api, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
+import { api, beginSessionCheck, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
   confirmAction,
   confirmRealWrite,
@@ -509,29 +509,50 @@ function renderLogin(message = "", { turnstile = false } = {}) {
   });
 }
 
-async function boot() {
-  if (isSetupView()) {
-    renderSetup();
-    return;
-  }
-  if (!getToken()) {
-    currentUser = null;
-    renderLogin(logoutMessage);
-    return;
-  }
-  try {
-    const data = await api("/api/auth/me");
-    currentUser = data.user;
-    await bootApp();
-  } catch (err) {
-    currentUser = null;
-    clearToken();
-    if (signingOut) return;
-    const message = err.code === "session_expired" || err.status === 401
-      ? "Your session has ended. Please sign in again."
-      : (err.message || "Please sign in.");
-    renderLogin(message);
-  }
+let bootCheckPromise = null;
+
+function boot() {
+  if (bootCheckPromise) return bootCheckPromise;
+  const finish = beginSessionCheck();
+  const verify = (async () => {
+    if (isSetupView()) {
+      renderSetup();
+      return false;
+    }
+    const token = getToken();
+    if (!token) {
+      currentUser = null;
+      renderLogin(logoutMessage);
+      return false;
+    }
+    try {
+      const data = await api("/api/auth/me");
+      if (getToken() !== token) return "changed";
+      currentUser = data.user;
+      return true;
+    } catch (err) {
+      if (getToken() && getToken() !== token) return "changed";
+      currentUser = null;
+      clearToken();
+      if (signingOut) return false;
+      const message = err.code === "session_expired" || err.status === 401
+        ? "Your session has ended. Please sign in again."
+        : (err.message || "Please sign in.");
+      renderLogin(message);
+      return false;
+    }
+  })();
+  bootCheckPromise = verify.then(async (verified) => {
+    finish();
+    bootCheckPromise = null;
+    if (verified === "changed") return boot();
+    if (verified && !signingOut) await bootApp();
+  }, (err) => {
+    finish();
+    bootCheckPromise = null;
+    throw err;
+  });
+  return bootCheckPromise;
 }
 
 function renderChangePassword() {
@@ -1460,6 +1481,7 @@ navEl.addEventListener("click", (event) => {
 window.addEventListener("hashchange", () => {
   if (signingOut) return;
   if (isSetupView()) renderSetup();
+  else if (bootCheckPromise) return;
   else if (currentUser) renderRoute();
   else boot();
 });

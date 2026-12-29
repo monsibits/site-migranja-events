@@ -302,7 +302,7 @@ function renderRunSheet(panel, user, ev, data, reload) {
     </div>
     <details class="portal-card"><summary>Add run sheet step</summary>
       <form class="portal-form" data-add-step>
-        <div class="field"><label for="rs-time">Time</label><input id="rs-time" name="time" placeholder="14:00"></div>
+        <div class="field"><label for="rs-time">Time</label><input id="rs-time" name="time" type="time" placeholder="14:00"></div>
         <div class="field"><label for="rs-title">Step</label><input id="rs-title" name="title" required placeholder="Sound check"></div>
         <div class="field"><label for="rs-owner">Owner / team</label><input id="rs-owner" name="owner" placeholder="Audio Lead"></div>
         <div class="field"><label for="rs-notes">Notes</label><textarea id="rs-notes" name="notes" rows="2"></textarea></div>
@@ -459,6 +459,10 @@ function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reloa
   panel.querySelector("[data-start-run]")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.currentTarget));
+    if (!fd.template_id) {
+      await openModal({ title: "Choose a template", message: "Choose a checklist template before starting a checklist.", confirmLabel: "OK", cancelLabel: "Close" });
+      return;
+    }
     try {
       const out = await queueAndTrySync(user, "checklist_run", { event_id: ev.id, phase, template_id: fd.template_id });
       showToast(out.synced ? "Checklist round started." : `Saved on this iPad (${out.pendingCount} waiting).`);

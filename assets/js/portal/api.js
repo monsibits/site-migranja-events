@@ -58,7 +58,23 @@ function networkMessage() {
   return "Can't reach the server right now. Check your connection and try again.";
 }
 
+let sessionCheck = null;
+
+export function beginSessionCheck() {
+  let finish;
+  const promise = new Promise((resolve) => { finish = resolve; });
+  sessionCheck = promise;
+  return () => {
+    if (sessionCheck === promise) sessionCheck = null;
+    finish();
+  };
+}
+
 export async function api(path, { method = "GET", body, retry = true } = {}) {
+  // Portal data requests wait until the initial session check has finished.
+  if (sessionCheck && !path.startsWith("/api/auth/") && !(path === "/api/requests" && method === "POST")) {
+    await sessionCheck;
+  }
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
   const token = getToken();
@@ -80,7 +96,8 @@ export async function api(path, { method = "GET", body, retry = true } = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const expired = data.code === "session_expired" || (response.status === 401 && Boolean(token) && path !== "/api/auth/login");
-    if (expired) clearToken();
+    // A late response for an older session must not sign out a newer one.
+    if (expired && (!getToken() || getToken() === token)) clearToken();
     const error = new Error(data.error || "Something went wrong. Please try again.");
     error.status = response.status;
     error.code = data.code || (expired ? "session_expired" : "");
