@@ -72,10 +72,10 @@ function installBrowserShim() {
   const doc = stubEl();
   doc.body = stubEl();
   doc.documentElement = stubEl();
-  doc.location = { href: "https://www.migranjaevents.com/portal/", hash: "", pathname: "/portal/" };
+  doc.location = { href: "https://migranja-preview.pages.dev/portal/", hash: "", pathname: "/portal/" };
   doc.createElement = () => stubEl();
   doc.createElementNS = () => stubEl();
-  const loc = { href: "https://www.migranjaevents.com/portal/", hash: "", pathname: "/portal/", origin: "https://www.migranjaevents.com", assign() {}, replace() {}, reload() {} };
+  const loc = { href: "https://migranja-preview.pages.dev/portal/", hash: "", pathname: "/portal/", origin: "https://migranja-preview.pages.dev", assign() {}, replace() {}, reload() {} };
   setProp(globalThis, "window", globalThis);
   const win = globalThis.window || globalThis;
   setProp(globalThis, "document", doc);
