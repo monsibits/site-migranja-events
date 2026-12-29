@@ -770,7 +770,8 @@ async function renderRoute() {
   } catch (err) {
     if (gen !== routeGen) return;
     if ((err.code === "network" || navigator.onLine === false) && route !== "event-mode" && canAccess(currentUser.role, "event-mode")) {
-      pageMain.innerHTML = `<div class="portal-card"><h1>You are offline</h1><p class="muted">This page needs a connection. Event Mode can use the events downloaded to this iPad.</p><p><a class="btn btn-solid" href="#/event-mode">Open Event Mode</a></p></div>`;
+      offlineSession = true;
+      pageMain.innerHTML = `<div class="portal-card" data-offline-view><h1>You are offline</h1><p class="muted">This page needs a connection. Event Mode can use the events downloaded to this iPad.</p><p><a class="btn btn-solid" href="#/event-mode">Open Event Mode</a></p></div>`;
       return;
     }
     pageMain.innerHTML = `<div class="portal-card"><h1>Could not load this page</h1><p class="muted">${escapeHtml(err.message || "Please try again.")}</p><p><button class="btn btn-solid" type="button" data-retry>Try again</button></p></div>`;
@@ -778,6 +779,45 @@ async function renderRoute() {
   }
 }
 
+
+let sessionRecheckPromise = null;
+
+// The connection is back after opening the portal offline: verify the session and reload the view.
+function recheckSessionOnline() {
+  if (sessionRecheckPromise) return sessionRecheckPromise;
+  sessionRecheckPromise = (async () => {
+    const token = getToken();
+    if (!token || !currentUser || signingOut) return;
+    try {
+      const data = await api("/api/auth/me");
+      if (signingOut || getToken() !== token) return;
+      currentUser = data.user;
+      offlineSession = false;
+      saveCachedUser(token, data.user);
+      const offlineView = document.querySelector("[data-offline-view]");
+      if (offlineView) offlineView.remove();
+      await bootApp();
+    } catch (err) {
+      if (signingOut) return;
+      if (err.status === 401 || err.code === "session_expired") {
+        const current = getToken();
+        if (current && current !== token) return;
+        currentUser = null;
+        offlineSession = false;
+        routeGen += 1;
+        clearToken();
+        clearCachedUser();
+        renderLogin("Your session has ended. Please sign in again.");
+        return;
+      }
+      // Still offline or a temporary server error: keep the cached session and try again later.
+      if (err.code === "network") offlineSession = true;
+    }
+  })().catch(() => {}).finally(() => {
+    sessionRecheckPromise = null;
+  });
+  return sessionRecheckPromise;
+}
 
 function clockCard(punch, extra = "") {
   const open = punch && punch.time_in && !punch.time_out;
@@ -1544,6 +1584,6 @@ if (typeof window !== "undefined" && !window.__mg_online_sync_wired) {
       flushSyncQueue(currentUser.id, api).catch(() => {});
     }
     // If the app was reopened offline, confirm the saved session once the connection is back.
-    if (offlineSession && currentUser) recheckSessionOnline();
+    if ((offlineSession || document.querySelector("[data-offline-view]")) && currentUser) recheckSessionOnline();
   });
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = "mg-portal-shell-v2-p3";
+const CACHE_NAME = "mg-portal-shell-v2-p4";
 const SHELL_URLS = [
   "/portal/",
   "/portal/manifest.webmanifest",
@@ -51,12 +51,12 @@ self.addEventListener("fetch", (event) => {
           const copy = res.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
         }
-        // F17: offline, an uncached portal page can come back as the site's 404 page.
-        // Show the offline page instead of "Page not found".
-        if (portalNav && res.status === 404 && self.navigator && self.navigator.onLine === false) {
+        // Portal screens use hash routes. An unknown portal page that returns 404
+        // shows the portal's offline page, whether or not the browser reports being online.
+        if (portalNav && (res.status === 404 || res.status >= 500)) {
           const cached = await caches.match(req, { ignoreSearch: true });
           if (cached) return cached;
-          return (await caches.match("/portal/offline")) || (await caches.match("/portal/")) || res;
+          return (await caches.match("/portal/offline")) || res;
         }
         return res;
       } catch {
