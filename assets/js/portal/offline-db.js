@@ -76,6 +76,13 @@ export async function getOfflineBundle(userId) {
   return row ? row.bundle : null;
 }
 
+let lastSeq = 0;
+function nextSeq() {
+  const now = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+  lastSeq = Math.max(now, lastSeq + 1);
+  return lastSeq;
+}
+
 export async function enqueueOp(userId, entity, payload, clientUuid = null) {
   const uuid = clientUuid || newUuid();
   const db = await openUserDb(userId);
@@ -84,7 +91,10 @@ export async function enqueueOp(userId, entity, payload, clientUuid = null) {
     entity,
     payload: { ...payload, client_uuid: uuid },
     created_at: new Date().toISOString(),
-    retries: 0
+    // Keeps queue order even when two entries share the same millisecond.
+    seq: nextSeq(),
+    retries: 0,
+    status: "pending"
   };
   if (!db) return { client_uuid: uuid, pendingCount: 0, op };
   const tx = db.transaction("queue", "readwrite");
@@ -92,6 +102,7 @@ export async function enqueueOp(userId, entity, payload, clientUuid = null) {
   await txDone(tx);
   const pendingCount = await getPendingCount(userId);
   db.close();
+  notifyQueueChanged({ queued: uuid });
   return { client_uuid: uuid, pendingCount, op };
 }
 
@@ -101,12 +112,49 @@ export async function getPendingOps(userId) {
   const tx = db.transaction("queue", "readonly");
   const rows = (await reqPromise(tx.objectStore("queue").getAll())) || [];
   db.close();
-  return rows.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+  return rows.sort((a, b) => (Number(a.seq) || 0) - (Number(b.seq) || 0)
+    || String(a.created_at || "").localeCompare(String(b.created_at || "")));
+}
+
+// Changes still waiting to sync. Changes the server rejected are kept separately as failed.
+export async function getQueuedOps(userId) {
+  return (await getPendingOps(userId)).filter((op) => op.status !== "failed");
+}
+
+export async function getFailedOps(userId) {
+  return (await getPendingOps(userId)).filter((op) => op.status === "failed");
 }
 
 export async function getPendingCount(userId) {
-  const ops = await getPendingOps(userId);
+  const ops = await getQueuedOps(userId);
   return ops.length;
+}
+
+export async function discardOp(userId, clientUuid) {
+  const db = await openUserDb(userId);
+  if (!db) return;
+  const tx = db.transaction("queue", "readwrite");
+  tx.objectStore("queue").delete(clientUuid);
+  await txDone(tx);
+  db.close();
+}
+
+// Tell the page that the queue changed (after a sync, a discard, or a new entry).
+function notifyQueueChanged(detail) {
+  try {
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+      window.dispatchEvent(new CustomEvent("mg-sync-changed", { detail: detail || {} }));
+    }
+  } catch {}
+}
+
+// 401 (sign in again), 403 from a device check, 408/425/429 and 5xx can succeed later.
+function isPermanentRejection(result) {
+  const status = Number(result && result.status);
+  if (!status) return false;
+  // 409: the photo's incident or item has not synced yet; try again on the next sync.
+  if (status === 401 || status === 408 || status === 409 || status === 425 || status === 429) return false;
+  return status >= 400 && status < 500;
 }
 
 export async function getLastSyncAt(userId) {
@@ -135,7 +183,7 @@ export async function flushSyncQueue(userId, apiFn) {
   }
   if (syncInFlight) return syncInFlight;
   syncInFlight = (async () => {
-    const ops = await getPendingOps(userId);
+    const ops = await getQueuedOps(userId);
     const device_id = getDeviceId();
     const device_name = getDeviceName();
     if (!ops.length) {
@@ -153,18 +201,24 @@ export async function flushSyncQueue(userId, apiFn) {
         device_id,
         device_name,
         app_version: APP_VERSION,
-        ops: ops.map((o) => ({ client_uuid: o.client_uuid, entity: o.entity, payload: o.payload }))
+        ops: ops.map((o) => ({ client_uuid: o.client_uuid, entity: o.entity, payload: o.payload, created_at: o.created_at }))
       }
     });
     const results = (res && res.results) || [];
+    const byUuid = new Map(results.map((r) => [r.client_uuid, r]));
     const doneUuids = new Set(results.filter((r) => r.ok).map((r) => r.client_uuid));
+    let failedNow = 0;
     const db = await openUserDb(userId);
     if (db) {
       const tx = db.transaction("queue", "readwrite");
       const store = tx.objectStore("queue");
       for (const op of ops) {
+        const result = byUuid.get(op.client_uuid);
         if (doneUuids.has(op.client_uuid)) store.delete(op.client_uuid);
-        else store.put({ ...op, retries: (op.retries || 0) + 1 });
+        else if (result && isPermanentRejection(result)) {
+          failedNow += 1;
+          store.put({ ...op, status: "failed", failed_status: Number(result.status), error: result.error || "The server rejected this change.", failed_at: new Date().toISOString() });
+        } else store.put({ ...op, retries: (op.retries || 0) + 1 });
       }
       await txDone(tx);
       db.close();
@@ -172,7 +226,10 @@ export async function flushSyncQueue(userId, apiFn) {
     const syncedAt = (res && res.synced_at) || new Date().toISOString();
     await setLastSyncAt(userId, syncedAt);
     const pending = await getPendingCount(userId);
-    return { synced: doneUuids.size, pending, results, synced_at: syncedAt, offline: false };
+    const failed = (await getFailedOps(userId)).length;
+    const summary = { synced: doneUuids.size, pending, failed, failedNow, results, synced_at: syncedAt, offline: false };
+    notifyQueueChanged(summary);
+    return summary;
   })();
   try {
     return await syncInFlight;

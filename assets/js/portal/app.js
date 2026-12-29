@@ -133,6 +133,7 @@ async function signOut({ everywhere = false } = {}) {
   logoutMessage = everywhere ? "You have been signed out everywhere. Please sign in again." : "You've been signed out.";
   if (prevUserId) { try { await clearUserOfflineData(prevUserId); } catch {} }
   clearToken();
+  clearCachedUser();
   window.location.hash = "";
   renderLogin(logoutMessage);
   signingOut = false;
@@ -408,6 +409,7 @@ function renderSetup() {
       logoutMessage = "";
       setToken(result.token, result.expiresAt);
       currentUser = result.user;
+      saveCachedUser(result.token, result.user);
       go("dashboard");
       await bootApp();
     } catch (err) {
@@ -492,6 +494,7 @@ function renderLogin(message = "", { turnstile = false } = {}) {
       });
       setToken(result.token, result.expiresAt);
       currentUser = result.user;
+      saveCachedUser(result.token, result.user);
       go("dashboard");
       await bootApp();
     } catch (err) {
@@ -510,6 +513,29 @@ function renderLogin(message = "", { turnstile = false } = {}) {
 }
 
 let bootCheckPromise = null;
+let offlineSession = false;
+const CACHED_USER_KEY = "mg_portal_cached_user";
+
+function saveCachedUser(token, user) {
+  try {
+    if (!token || !user) return;
+    localStorage.setItem(CACHED_USER_KEY, JSON.stringify({ token, user }));
+  } catch {}
+}
+
+function readCachedUser(token) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CACHED_USER_KEY) || "null");
+    if (!saved || !saved.user || saved.token !== token) return null;
+    return saved.user;
+  } catch {
+    return null;
+  }
+}
+
+function clearCachedUser() {
+  try { localStorage.removeItem(CACHED_USER_KEY); } catch {}
+}
 
 function boot() {
   if (bootCheckPromise) return bootCheckPromise;
@@ -529,11 +555,25 @@ function boot() {
       const data = await api("/api/auth/me");
       if (getToken() !== token) return "changed";
       currentUser = data.user;
+      offlineSession = false;
+      saveCachedUser(token, data.user);
       return true;
     } catch (err) {
       if (getToken() && getToken() !== token) return "changed";
+      // F9: a network failure is not a rejected session. Keep the saved session and user
+      // so the app can reopen offline and show downloaded Event Mode data.
+      const cachedUser = err.code === "network" ? readCachedUser(token) : null;
+      if (cachedUser) {
+        currentUser = cachedUser;
+        offlineSession = true;
+        return true;
+      }
       currentUser = null;
-      clearToken();
+      // Clear the token only when the server actually rejected it.
+      if (err.status === 401 || err.code === "session_expired") {
+        clearToken();
+        clearCachedUser();
+      }
       if (signingOut) return false;
       const message = err.code === "session_expired" || err.status === 401
         ? "Your session has ended. Please sign in again."
@@ -726,6 +766,10 @@ async function renderRoute() {
     await refreshDemoBar();
   } catch (err) {
     if (gen !== routeGen) return;
+    if ((err.code === "network" || navigator.onLine === false) && route !== "event-mode" && canAccess(currentUser.role, "event-mode")) {
+      pageMain.innerHTML = `<div class="portal-card"><h1>You are offline</h1><p class="muted">This page needs a connection. Event Mode can use the events downloaded to this iPad.</p><p><a class="btn btn-solid" href="#/event-mode">Open Event Mode</a></p></div>`;
+      return;
+    }
     pageMain.innerHTML = `<div class="portal-card"><h1>Could not load this page</h1><p class="muted">${escapeHtml(err.message || "Please try again.")}</p><p><button class="btn btn-solid" type="button" data-retry>Try again</button></p></div>`;
     pageMain.querySelector("[data-retry]")?.addEventListener("click", () => renderRoute());
   }
@@ -1337,7 +1381,7 @@ mainEl.addEventListener("click", async (event) => {
           input: { label: "Reason", name: "reason", required: true, min: 3, error: "Please enter a reason of at least 3 characters." }
         });
         if (reason == null) return;
-        body.reason = String(reason).trim();
+        body.reason = String(typeof reason === "string" ? reason : (reason.reason || "")).trim();
       } else {
         const ok = await confirmAction(
           "Approve this request?",
@@ -1496,5 +1540,7 @@ if (typeof window !== "undefined" && !window.__mg_online_sync_wired) {
     if (currentUser && currentUser.id) {
       flushSyncQueue(currentUser.id, api).catch(() => {});
     }
+    // If the app was reopened offline, confirm the saved session once the connection is back.
+    if (offlineSession && currentUser) recheckSessionOnline();
   });
 }

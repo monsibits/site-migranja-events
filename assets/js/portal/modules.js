@@ -218,7 +218,8 @@ export function openModal({ title, message, confirmLabel = "OK", cancelLabel = "
         }
         values[field.name || "value"] = value;
       }
-      finish(fieldList.length === 1 ? values[fieldList[0].name || "value"] : values);
+      // Always return the values keyed by field name, whether there is one field or several.
+      finish(values);
     });
     document.addEventListener("keydown", onKey);
     document.body.append(backdrop);

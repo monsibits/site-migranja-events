@@ -1,4 +1,4 @@
-const CACHE_NAME = "mg-portal-shell-v2-p2";
+const CACHE_NAME = "mg-portal-shell-v2-p3";
 const SHELL_URLS = [
   "/portal/",
   "/portal/manifest.webmanifest",
@@ -43,17 +43,31 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok && url.pathname.startsWith("/portal/")) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match("/portal/").then((r) => r || caches.match("/portal/offline")))
-    );
+    event.respondWith((async () => {
+      const portalNav = url.pathname === "/portal" || url.pathname.startsWith("/portal/");
+      try {
+        const res = await fetch(req);
+        if (res.ok && url.pathname.startsWith("/portal/")) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        // F17: offline, an uncached portal page can come back as the site's 404 page.
+        // Show the offline page instead of "Page not found".
+        if (portalNav && res.status === 404 && self.navigator && self.navigator.onLine === false) {
+          const cached = await caches.match(req, { ignoreSearch: true });
+          if (cached) return cached;
+          return (await caches.match("/portal/offline")) || (await caches.match("/portal/")) || res;
+        }
+        return res;
+      } catch {
+        const cached = await caches.match(req, { ignoreSearch: true });
+        if (cached && cached.ok) return cached;
+        if (portalNav && url.pathname !== "/portal/" && url.pathname !== "/portal") {
+          return (await caches.match("/portal/offline")) || caches.match("/portal/");
+        }
+        return (await caches.match("/portal/")) || caches.match("/portal/offline");
+      }
+    })());
     return;
   }
   event.respondWith(

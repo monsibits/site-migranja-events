@@ -4,10 +4,14 @@ import {
   flushSyncQueue,
   getDeviceId,
   getDeviceName,
+  newUuid,
   getLastSyncAt,
   getOfflineBundle,
   getPendingCount,
+  discardOp,
+  getFailedOps,
   getPendingOps,
+  getQueuedOps,
   saveOfflineBundle,
   setDeviceName,
   shrinkPhotoFile
@@ -30,6 +34,7 @@ function storageLabel(backend) {
 
 async function syncBannerHtml(userId, backend) {
   const pending = await getPendingCount(userId);
+  const failedOps = await getFailedOps(userId);
   const lastSync = await getLastSyncAt(userId);
   const online = typeof navigator === "undefined" ? true : navigator.onLine !== false;
   const deviceName = getDeviceName();
@@ -50,12 +55,44 @@ async function syncBannerHtml(userId, backend) {
         <button class="btn btn-ghost em-btn" type="button" data-em-sync-now>Sync now${pending ? ` (${pending})` : ""}</button>
         <button class="btn btn-ghost em-btn" type="button" data-em-rename-device>Rename iPad</button>
       </div>
+      ${failedOps.length ? `<div class="em-failed" data-em-failed>
+        <p><strong>${failedOps.length} change(s) were rejected by the server</strong> and will not be retried. Review them and discard the ones you no longer need.</p>
+        <ul class="em-failed__list">
+          ${failedOps.map((op) => `<li>
+            <span>${esc(describeOp(op))}</span>
+            <span class="muted">${esc(op.error || "Rejected")}${op.failed_status ? ` (${esc(op.failed_status)})` : ""}</span>
+            <button class="btn btn-ghost em-btn" type="button" data-em-discard="${esc(op.client_uuid)}">Discard</button>
+          </li>`).join("")}
+        </ul>
+      </div>` : ""}
       ${backend ? `<p class="muted tiny em-sync-bar__meta">Photo storage: ${esc(storageLabel(backend))}</p>` : ""}
     </div>
   `;
 }
 
+function describeOp(op) {
+  const p = (op && op.payload) || {};
+  switch (op.entity) {
+    case "checklist_item": return p.done !== undefined ? `Checklist item ${Number(p.done) ? "ticked" : "unticked"}` : "Checklist item note";
+    case "checklist_run": return "New checklist round";
+    case "run_sheet_step": return p.id ? (p.status ? `Run sheet step marked ${p.status}` : "Run sheet step change") : `New run sheet step${p.title ? `: ${p.title}` : ""}`;
+    case "incident": return p.id ? "Incident update" : `New incident${p.detail ? `: ${String(p.detail).slice(0, 60)}` : ""}`;
+    case "arrival": return p.id ? "Arrival marked" : `New arrival${p.name ? `: ${p.name}` : ""}`;
+    case "attachment": return "Photo upload";
+    default: return op.entity || "Change";
+  }
+}
+
 function bindSyncBar(main, user, reloadFn) {
+  main.querySelectorAll("[data-em-discard]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const ok = await confirmAction("Discard this change?", "This removes the rejected change from this iPad. It will not be sent to the server.", "Discard");
+      if (!ok) return;
+      await discardOp(user.id, btn.dataset.emDiscard);
+      showToast("Rejected change discarded.");
+      await reloadFn();
+    });
+  });
   main.querySelector("[data-em-download]")?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
     btn.disabled = true;
@@ -104,13 +141,17 @@ function bindSyncBar(main, user, reloadFn) {
   });
 }
 
-async function queueAndTrySync(user, entity, payload) {
-  const queued = await enqueueOp(user.id, entity, { ...payload, device_id: getDeviceId() });
+async function queueAndTrySync(user, entity, payload, clientUuid = null) {
+  const queued = await enqueueOp(user.id, entity, { ...payload, device_id: getDeviceId() }, clientUuid);
   if (typeof navigator !== "undefined" && navigator.onLine !== false) {
     try {
       const res = await flushSyncQueue(user.id, api);
       const itemRes = (res.results || []).find((r) => r.client_uuid === queued.client_uuid);
       if (itemRes && !itemRes.ok) {
+        const status = Number(itemRes.status) || 0;
+        const permanent = status >= 400 && status < 500 && ![401, 408, 425, 429].includes(status);
+        // A change the server refused is not kept as a hidden failed entry when the user is right here.
+        if (permanent) await discardOp(user.id, queued.client_uuid);
         throw new Error(itemRes.error || "Could not save change.");
       }
       return { synced: true, pendingCount: res.pending, result: itemRes && itemRes.result };
@@ -138,6 +179,136 @@ function hydratePrivateImages(root) {
   });
 }
 
+
+// F8: show changes that are saved on this iPad but not synced yet on top of the downloaded copy.
+function overlayQueuedOps(data, ops, user) {
+  if (!data || !ops || !ops.length) return data;
+  const out = JSON.parse(JSON.stringify(data));
+  out.run_sheet = out.run_sheet || [];
+  out.checklists = out.checklists || [];
+  out.incidents = out.incidents || [];
+  out.arrivals = out.arrivals || [];
+  out.attachments = out.attachments || [];
+  const who = (user && user.name) || "staff";
+  const findItem = (id) => {
+    for (const c of out.checklists) {
+      const it = (c.items || []).find((i) => i.id === id);
+      if (it) return it;
+    }
+    return null;
+  };
+  const localPhoto = (p, target) => ({
+    id: `local:${p.client_uuid || ""}`,
+    local: true,
+    entity: target.entity,
+    entity_id: target.entity_id,
+    filename: p.filename || "Photo",
+    mime: p.mime || "image/jpeg",
+    data_url: p.data_base64 ? `data:${p.mime || "image/jpeg"};base64,${p.data_base64}` : "",
+    uploaded_by_name: who,
+    taken_at: p.taken_at || null
+  });
+  for (const op of ops) {
+    const p = op.payload || {};
+    const at = op.created_at || null;
+    if (op.entity === "checklist_run") {
+      if (out.checklists.some((c) => c.client_uuid === op.client_uuid)) continue;
+      const tpl = (data.templates || []).find((t) => t.id === p.template_id);
+      const phase = p.phase || "walkaround";
+      const round = out.checklists.filter((c) => (c.phase || c.kind) === phase).length + 1;
+      out.checklists.unshift({
+        id: `local:${op.client_uuid}`,
+        client_uuid: op.client_uuid,
+        local: true,
+        event_id: p.event_id,
+        phase,
+        kind: phase,
+        round_no: round,
+        title: `${tpl ? tpl.name : phase} · Round ${round} (waiting to sync)`,
+        items: ((tpl && tpl.items) || []).map((it, i) => ({ id: `local:${op.client_uuid}:${i}`, label: it.label, done: 0, requires_photo: it.requires_photo || 0, sort_order: i + 1, attachments: [] }))
+      });
+    } else if (op.entity === "checklist_item") {
+      const it = findItem(p.id);
+      if (!it) continue;
+      if (p.done !== undefined) {
+        it.done = p.done ? 1 : 0;
+        it.done_at = it.done ? (p.done_at || at) : null;
+        it.done_by_name = it.done ? who : null;
+      }
+      const note = p.note !== undefined ? p.note : p.notes;
+      if (note !== undefined) it.notes = note;
+      it.pending_sync = true;
+    } else if (op.entity === "run_sheet_step") {
+      if (p.id) {
+        const st = out.run_sheet.find((x) => x.id === p.id);
+        if (!st) continue;
+        for (const k of ["title", "time", "owner", "notes"]) if (p[k] !== undefined) st[k] = p[k];
+        if (p.status !== undefined) {
+          st.status = p.status;
+          st.done_at = p.status === "done" || p.status === "delayed" ? (p.done_at || at) : null;
+          st.done_by_name = st.done_at ? who : null;
+        }
+        st.pending_sync = true;
+      } else if (!out.run_sheet.some((x) => x.client_uuid === op.client_uuid)) {
+        out.run_sheet.push({
+          id: `local:${op.client_uuid}`, client_uuid: op.client_uuid, local: true,
+          time: p.time || "", title: p.title || "", owner: p.owner || "", notes: p.notes || "",
+          status: p.status || "pending", sort_order: 9999
+        });
+      }
+    } else if (op.entity === "incident") {
+      if (p.id) {
+        const inc = out.incidents.find((x) => x.id === p.id || x.client_uuid === p.id);
+        if (!inc) continue;
+        if (p.status !== undefined) {
+          inc.status = p.status;
+          if (p.status === "resolved") { inc.resolved_at = inc.resolved_at || at; inc.resolved_by_name = who; }
+        }
+        if (p.resolution_notes !== undefined) inc.resolution_notes = p.resolution_notes;
+        inc.pending_sync = true;
+      } else if (!out.incidents.some((x) => x.client_uuid === op.client_uuid)) {
+        out.incidents.unshift({
+          id: `client:${op.client_uuid}`, client_uuid: op.client_uuid, local: true,
+          type: p.type || "other", severity: p.severity || "medium", detail: p.detail || "",
+          status: "open", reported_by_name: who, created_at: at, attachments: []
+        });
+      }
+    } else if (op.entity === "arrival") {
+      if (p.id) {
+        const a = out.arrivals.find((x) => x.id === p.id || x.client_uuid === p.id);
+        if (!a) continue;
+        if (p.arrived === false) { a.arrived_at = null; a.arrived_by_name = null; }
+        else { a.arrived_at = p.arrived_at || a.arrived_at || at; a.arrived_by_name = who; }
+        if (p.notes !== undefined) a.notes = p.notes;
+        a.pending_sync = true;
+      } else if (!out.arrivals.some((x) => x.client_uuid === op.client_uuid)) {
+        out.arrivals.push({
+          id: `client:${op.client_uuid}`, client_uuid: op.client_uuid, local: true,
+          kind: p.kind || "supplier", name: p.name || "", expected_at: p.expected_at || "", notes: p.notes || "",
+          arrived_at: p.arrived ? (p.arrived_at || at) : null
+        });
+      }
+    } else if (op.entity === "attachment") {
+      if (out.attachments.some((a) => a.id === `local:${op.client_uuid}`)) continue;
+      const photo = localPhoto({ ...p, client_uuid: op.client_uuid }, { entity: p.entity, entity_id: p.entity_id });
+      out.attachments.unshift(photo);
+      if (p.entity === "checklist_item") {
+        const it = findItem(p.entity_id);
+        if (it) it.attachments = [...(it.attachments || []), photo];
+      } else if (p.entity === "incident") {
+        const inc = out.incidents.find((x) => x.id === p.entity_id || `client:${x.client_uuid}` === p.entity_id);
+        if (inc) inc.attachments = [...(inc.attachments || []), photo];
+      }
+    }
+  }
+  return out;
+}
+
+function photoSrcAttr(a, alt) {
+  if (a && a.local) return a.data_url ? `src="${a.data_url}"` : `alt="${esc(alt)}" hidden`;
+  return `data-auth-src="/api/attachments/${encodeURIComponent(a.id)}/file" alt="${esc(alt)}" hidden`;
+}
+
 async function loadEventViewData(userId, eventId) {
   try {
     const live = await api(`/api/event-mode/event/${encodeURIComponent(eventId)}`);
@@ -152,7 +323,10 @@ async function loadEventViewData(userId, eventId) {
   }
 }
 
+let currentEventModeUser = null;
+
 export async function viewEventMode(main, user) {
+  currentEventModeUser = user;
   const params = routeParams();
   const eventId = params.get("event") || "";
   const section = params.get("section") || "runsheet";
@@ -244,7 +418,10 @@ export async function viewEventMode(main, user) {
 }
 
 async function renderEventWorkspace(main, user, eventId, section) {
-  const { data, offline } = await loadEventViewData(user.id, eventId);
+  const loaded = await loadEventViewData(user.id, eventId);
+  const offline = loaded.offline;
+  const queuedOps = await getQueuedOps(user.id);
+  const data = overlayQueuedOps(loaded.data, queuedOps, user);
   const ev = data.event;
   const details = data.details || {};
   const banner = await syncBannerHtml(user.id, data.storage_backend);
@@ -321,12 +498,12 @@ function renderRunSheet(panel, user, ev, data, reload) {
             </div>
             <span class="chip ${s.status === "done" ? "chip-confirmed" : s.status === "delayed" ? "chip-pending" : ""}">${esc(s.status)}</span>
           </div>
-          <div class="em-card-actions">
+          ${s.local ? `<p class="muted">Saved on this iPad · waiting to sync</p>` : `<div class="em-card-actions">
             <button class="btn ${s.status === "done" ? "btn-solid" : "btn-ghost"} em-btn" type="button" data-step-status="done" data-step-id="${esc(s.id)}">Done</button>
             <button class="btn ${s.status === "delayed" ? "btn-solid" : "btn-ghost"} em-btn" type="button" data-step-status="delayed" data-step-id="${esc(s.id)}">Delayed</button>
             <button class="btn btn-ghost em-btn" type="button" data-step-status="pending" data-step-id="${esc(s.id)}">Reset</button>
             <button class="btn btn-ghost em-btn" type="button" data-step-note="${esc(s.id)}" data-current-note="${esc(s.notes || "")}">Note</button>
-          </div>
+          </div>`}
         </article>
       `).join("")}
     </div>` : `<article class="portal-card"><p class="muted">No run sheet steps yet. Tap "Create steps from event timeline" above.</p></article>`}
@@ -387,9 +564,10 @@ function renderRunSheet(panel, user, ev, data, reload) {
 }
 
 function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reload) {
+  const templateOrder = ["walkaround", "opening", "pre", "daily", "closing"];
   const templates = (data.templates || []).filter((t) =>
-    phase === "turnover" ? t.kind === "turnover" : ["walkaround", "opening", "closing", "pre", "daily"].includes(t.kind)
-  );
+    phase === "turnover" ? t.kind === "turnover" : templateOrder.includes(t.kind)
+  ).sort((a, b) => templateOrder.indexOf(a.kind) - templateOrder.indexOf(b.kind));
   const runs = (data.checklists || []).filter((c) => c.phase === phase || c.kind === phase);
   const canSignOff = isSupervisor(user);
 
@@ -434,7 +612,7 @@ function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reloa
             return `
             <div class="em-check-row">
               <label class="em-check-toggle">
-                <input type="checkbox" data-cl-tick="${esc(it.id)}" data-req-photo="${needPhoto ? "1" : "0"}" data-has-photo="${hasPhoto ? "1" : "0"}" ${it.done ? "checked" : ""} ${lockedForUser ? "disabled" : ""}>
+                <input type="checkbox" data-cl-tick="${esc(it.id)}" data-req-photo="${needPhoto ? "1" : "0"}" data-has-photo="${hasPhoto ? "1" : "0"}" ${it.done ? "checked" : ""} ${lockedForUser || run.local ? "disabled" : ""}>
                 <span>
                   <strong>${esc(it.label)}</strong>
                   ${needPhoto ? `<span class="chip ${hasPhoto ? "chip-confirmed" : "chip-pending"}">${hasPhoto ? "Photo attached" : "Photo required"}</span>` : ""}
@@ -443,12 +621,12 @@ function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reloa
                 </span>
               </label>
               <div class="em-check-row__actions">
-                ${!lockedForUser ? `
+                ${!lockedForUser && !run.local ? `
                   <button class="btn btn-ghost em-btn" type="button" data-cl-note="${esc(it.id)}" data-current-note="${esc((it.notes || it.note) || "")}">Note</button>
                   <label class="btn btn-ghost em-btn">Photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-cl-photo="${esc(it.id)}" hidden></label>
                 ` : ""}
               </div>
-              ${(it.attachments || []).length ? `<div class="em-thumb-row">${it.attachments.map((a) => `<img class="em-thumb" data-auth-src="/api/attachments/${encodeURIComponent(a.id)}/file" alt="${esc(a.filename || "Photo")}" hidden>`).join("")}</div>` : ""}
+              ${(it.attachments || []).length ? `<div class="em-thumb-row">${it.attachments.map((a) => `<img class="em-thumb" ${photoSrcAttr(a, a.filename || "Photo")} >`).join("")}</div>` : ""}
             </div>`;
           }).join("")}
         </div>
@@ -534,7 +712,18 @@ function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reloa
 
   panel.querySelectorAll("[data-signoff]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const ok = await confirmAction("Sign off turnover?", "Once signed off, Staff can no longer edit this checklist.", "Sign off");
+      const runCard = btn.closest(".em-run-card");
+      const boxes = runCard ? [...runCard.querySelectorAll("[data-cl-tick]")] : [];
+      const doneN = boxes.filter((b) => b.checked).length;
+      const totalN = boxes.length;
+      const incomplete = totalN > 0 && doneN < totalN;
+      const ok = await confirmAction(
+        incomplete ? "Sign off an incomplete turnover?" : "Sign off turnover?",
+        incomplete
+          ? `Only ${doneN}/${totalN} items are ticked. Sign off anyway? Once signed off, Staff can no longer edit this checklist.`
+          : `${doneN}/${totalN} items are ticked. Once signed off, Staff can no longer edit this checklist.`,
+        incomplete ? "Sign off anyway" : "Sign off"
+      );
       if (!ok) return;
       try {
         await api(`/api/event-mode/checklists/${encodeURIComponent(btn.dataset.signoff)}/sign-off`, { method: "POST", body: {} });
@@ -585,8 +774,9 @@ function renderIncidents(panel, user, ev, data, reload) {
             </div>
             <span class="chip ${inc.status === "resolved" ? "chip-confirmed" : "chip-pending"}">${esc(inc.status)}</span>
           </div>
-          ${(inc.attachments || []).length ? `<div class="em-thumb-row">${inc.attachments.map((a) => `<img class="em-thumb" data-auth-src="/api/attachments/${encodeURIComponent(a.id)}/file" alt="${esc(a.filename || "Incident photo")}" hidden>`).join("")}</div>` : ""}
-          ${inc.status === "open" ? `<div class="em-card-actions"><button class="btn btn-solid em-btn" type="button" data-resolve-inc="${esc(inc.id)}">Mark resolved</button></div>` : ""}
+          ${(inc.attachments || []).length ? `<div class="em-thumb-row">${inc.attachments.map((a) => `<img class="em-thumb" ${photoSrcAttr(a, a.filename || "Incident photo")} >`).join("")}</div>` : ""}
+          ${inc.local ? `<p class="muted">Saved on this iPad · waiting to sync</p>` : ""}
+          ${inc.status === "open" && !inc.local ? `<div class="em-card-actions"><button class="btn btn-solid em-btn" type="button" data-resolve-inc="${esc(inc.id)}">Mark resolved</button></div>` : ""}
         </article>
       `).join("") : `<article class="portal-card"><p class="muted">No incidents logged for this event.</p></article>`}
     </div>
@@ -598,18 +788,20 @@ function renderIncidents(panel, user, ev, data, reload) {
     const fd = new FormData(form);
     const file = form.photo && form.photo.files && form.photo.files[0];
     try {
+      const incidentUuid = newUuid();
       const out = await queueAndTrySync(user, "incident", {
         event_id: ev.id,
         type: fd.get("type"),
         severity: fd.get("severity"),
         detail: fd.get("detail")
-      });
+      }, incidentUuid);
       if (file) {
         const shrunk = await shrinkPhotoFile(file);
-        const incId = (out.result && out.result.incident && out.result.incident.id) || ev.id;
+        const serverId = out.result && out.result.incident && out.result.incident.id;
+        // Offline, point the photo at the incident's client id; sync maps it to the server id.
         await queueAndTrySync(user, "attachment", {
-          entity: out.result && out.result.incident ? "incident" : "event",
-          entity_id: incId,
+          entity: "incident",
+          entity_id: serverId || `client:${incidentUuid}`,
           event_id: ev.id,
           ...shrunk
         });
@@ -671,7 +863,9 @@ function renderArrivals(panel, user, ev, data, reload) {
             <div>
               ${a.arrived_at
                 ? `<span class="chip chip-confirmed">Arrived</span>`
-                : `<button class="btn btn-solid em-btn" type="button" data-mark-arrived="${esc(a.id)}">Mark arrived</button>`}
+                : a.local
+                  ? `<span class="chip chip-pending">Waiting to sync</span>`
+                  : `<button class="btn btn-solid em-btn" type="button" data-mark-arrived="${esc(a.id)}">Mark arrived</button>`}
             </div>
           </div>
         </article>
@@ -715,7 +909,7 @@ function renderPhotos(panel, user, ev, data, reload) {
     ${photos.length ? `<div class="card-grid cols-3">
       ${photos.map((p) => `
         <article class="portal-card">
-          <img class="em-gallery-img" data-auth-src="/api/attachments/${encodeURIComponent(p.id)}/file" alt="${esc(p.filename || "Event photo")}" hidden>
+          <img class="em-gallery-img" ${photoSrcAttr(p, p.filename || "Event photo")}>
           <p class="tiny muted">${esc(p.entity)} · ${esc(p.uploaded_by_name || "staff")} · ${esc(formatDateTime(p.taken_at || p.created_at))}</p>
         </article>
       `).join("")}
@@ -752,14 +946,56 @@ export async function viewDevices(main, user) {
       </div>
     </div>
     ${devices.length ? `<div class="table-wrap"><table class="data">
-      <thead><tr><th>Device</th><th>Staff account</th><th>App version</th><th>Last sync</th><th>Pending uploads</th></tr></thead>
+      <thead><tr><th>Device</th><th>Staff account</th><th>App version</th><th>Last sync</th><th>Pending uploads</th><th>Actions</th></tr></thead>
       <tbody>${devices.map((d) => `<tr>
         <td><strong>${esc(d.name)}</strong><br><span class="tiny muted">${esc(d.id)}</span></td>
         <td>${esc(d.user_name || d.user_id || "—")}</td>
         <td>${esc(d.app_version || "—")}</td>
         <td>${esc(formatDateTime(d.last_sync_at) || "—")}</td>
         <td><span class="chip ${Number(d.pending_count) > 0 ? "chip-pending" : "chip-confirmed"}">${esc(d.pending_count ?? 0)}</span></td>
+        <td><button class="btn btn-ghost" type="button" data-device-reset="${esc(d.id)}" data-device-name="${esc(d.name)}">Reset</button></td>
       </tr>`).join("")}</tbody>
     </table></div>` : `<article class="portal-card"><p class="muted">No iPads have synced yet. Open Event Mode on an iPad to register it.</p></article>`}
   `;
+  main.querySelectorAll("[data-device-reset]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const ok = await confirmAction(
+        "Reset this iPad registration?",
+        `"${btn.dataset.deviceName || btn.dataset.deviceReset}" will be unlinked from its staff account. The next person who syncs from that iPad registers it again.`,
+        "Reset"
+      );
+      if (!ok) return;
+      try {
+        await api(`/api/devices/${encodeURIComponent(btn.dataset.deviceReset)}/reset`, { method: "POST", body: {} });
+        showToast("iPad registration reset.");
+        await viewDevices(main, user);
+      } catch (err) {
+        await openModal({ title: "Could not reset iPad", message: err.message, confirmLabel: "OK", cancelLabel: "Close" });
+      }
+    });
+  });
+}
+
+// F12: refresh the Event Mode banner and view after any sync, including automatic syncs.
+if (typeof window !== "undefined" && !window.__mg_em_sync_refresh) {
+  window.__mg_em_sync_refresh = true;
+  let refreshTimer = null;
+  const refresh = () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      if (document.querySelector(".mg-modal-backdrop")) return;
+      const active = document.activeElement;
+      if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName) && active.type !== "checkbox") return;
+      const bar = document.querySelector("[data-em-sync-bar]");
+      if (!bar || !currentEventModeUser) return;
+      const main = document.querySelector("#main");
+      if (main) viewEventMode(main, currentEventModeUser).catch(() => {});
+    }, 150);
+  };
+  window.addEventListener("mg-sync-changed", (e) => {
+    if (e.detail && e.detail.queued) return;
+    refresh();
+  });
+  window.addEventListener("online", () => setTimeout(refresh, 2500));
+  window.addEventListener("offline", refresh);
 }
