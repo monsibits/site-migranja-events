@@ -393,19 +393,19 @@ export async function viewPos(main, user) {
         <h2>Recent sales</h2>
         <p class="tiny muted">POS slips are non-official sales slips. Official BIR receipts and invoices are outside this system.</p>
         ${recentSales.length ? `
-          <div class="table-wrap">
+          <div class="table-wrap pos-recent-sales" role="region" aria-label="Recent sales" tabindex="0">
             <table class="data">
               <thead><tr><th>Sales slip</th><th>Time (Manila)</th><th>Channel</th><th>Method</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>
                 ${recentSales.slice(0, 30).map((s) => `
                   <tr>
-                    <td>${esc(s.receipt_no)}</td>
-                    <td>${esc(formatDateTime(s.created_at))}</td>
-                    <td>${esc(s.channel)}</td>
-                    <td>${esc(s.payment ? s.payment.method : "")}</td>
-                    <td>${esc(php(s.total_cents))}</td>
-                    <td>${s.voided_at ? `<span class="chip">Voided</span>` : `<span class="chip">Completed</span>`}</td>
-                    <td class="row-actions">
+                    <td data-label="Sales slip">${esc(s.receipt_no)}</td>
+                    <td data-label="Time (Manila)">${esc(formatDateTime(s.created_at))}</td>
+                    <td data-label="Channel">${esc(s.channel)}</td>
+                    <td data-label="Method">${esc(s.payment ? s.payment.method : "")}</td>
+                    <td data-label="Total">${esc(php(s.total_cents))}</td>
+                    <td data-label="Status">${s.voided_at ? `<span class="chip">Voided</span>` : `<span class="chip">Completed</span>`}</td>
+                    <td class="row-actions" data-label="Actions">
                       <button type="button" class="btn btn-ghost pos-touch" data-view-slip="${esc(s.id)}">Sales slip</button>
                       ${!s.voided_at ? (isOwner
                         ? `<button type="button" class="btn btn-ghost pos-touch" data-void-sale="${esc(s.id)}">Void</button>`
