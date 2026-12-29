@@ -104,6 +104,24 @@ export async function getOfflineBundle(userId) {
   return row ? row.bundle : null;
 }
 
+export async function savePosBundle(userId, bundle) {
+  const db = await openUserDb(userId);
+  if (!db) return;
+  const tx = db.transaction("bundles", "readwrite");
+  tx.objectStore("bundles").put({ key: "pos", bundle, saved_at: new Date().toISOString() });
+  await txDone(tx);
+  db.close();
+}
+
+export async function getPosBundle(userId) {
+  const db = await openUserDb(userId);
+  if (!db) return null;
+  const tx = db.transaction("bundles", "readonly");
+  const row = await reqPromise(tx.objectStore("bundles").get("pos"));
+  db.close();
+  return row ? row.bundle : null;
+}
+
 let lastSeq = 0;
 function nextSeq() {
   const now = Date.now() * 1000 + Math.floor(Math.random() * 1000);
@@ -180,6 +198,7 @@ function notifyQueueChanged(detail) {
 function isPermanentRejection(result) {
   const status = Number(result && result.status);
   if (!status) return false;
+  if (result && result.code === "device_revoked") return false;
   // 409: the photo's incident or item has not synced yet; try again on the next sync.
   if (status === 401 || status === 408 || status === 409 || status === 425 || status === 429) return false;
   return status >= 400 && status < 500;
@@ -223,16 +242,39 @@ export async function flushSyncQueue(userId, apiFn) {
       } catch {}
       return { synced: 0, pending: 0, offline: false };
     }
-    const res = await apiFn("/api/sync", {
-      method: "POST",
-      body: {
-        device_id,
-        device_name,
-        app_version: APP_VERSION,
-        ops: ops.map((o) => ({ client_uuid: o.client_uuid, entity: o.entity, payload: o.payload, created_at: o.created_at }))
+    const p2Ops = ops.filter((o) => o.entity === "pos_sale" || o.entity === "stock_count");
+    const emOps = ops.filter((o) => o.entity !== "pos_sale" && o.entity !== "stock_count");
+    const results = [];
+    let res = { synced_at: new Date().toISOString() };
+    if (emOps.length) {
+      res = await apiFn("/api/sync", {
+        method: "POST",
+        body: {
+          device_id,
+          device_name,
+          app_version: APP_VERSION,
+          ops: emOps.map((o) => ({ client_uuid: o.client_uuid, entity: o.entity, payload: o.payload, created_at: o.created_at }))
+        }
+      });
+      results.push(...((res && res.results) || []));
+    }
+    for (const o of p2Ops) {
+      const endpoint = o.entity === "pos_sale" ? "/api/pos/sales" : "/api/stock-counts";
+      const body = { ...(o.payload || {}), uuid: o.payload?.uuid || o.client_uuid, device_id, device_name, offline: true, client_created_at: o.payload?.client_created_at || o.created_at };
+      delete body.client_uuid;
+      try {
+        const out = await apiFn(endpoint, { method: "POST", body });
+        results.push({ client_uuid: o.client_uuid, ok: true, result: out });
+      } catch (err) {
+        results.push({
+          client_uuid: o.client_uuid,
+          ok: false,
+          status: err && err.status ? err.status : 0,
+          code: err && err.code ? err.code : "",
+          error: (err && err.message) || "Could not sync this item."
+        });
       }
-    });
-    const results = (res && res.results) || [];
+    }
     const byUuid = new Map(results.map((r) => [r.client_uuid, r]));
     const doneUuids = new Set(results.filter((r) => r.ok).map((r) => r.client_uuid));
     let failedNow = 0;

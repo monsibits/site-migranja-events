@@ -1169,3 +1169,27 @@ table.data td.row-actions .action-group {
   align-items: center;
   gap: 0.5rem 0.75rem;
 }
+
+/* Phase 2 POS & Money Tracking */
+.pos-shell { display: flex; flex-direction: column; gap: 1rem; max-width: 100%; overflow-x: hidden; }
+.pos-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pos-touch { min-height: 44px; min-width: 44px; padding: 0.6rem 0.95rem; }
+.pos-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 900px) { .pos-grid { grid-template-columns: minmax(0, 1fr); } }
+.pos-channel-row, .pos-methods { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.pos-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.65rem; margin-top: 0.85rem; }
+.pos-item-btn { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.2rem; text-align: left; border: 1px solid rgba(107, 63, 42, 0.22); border-radius: 12px; background: #fff; color: inherit; cursor: pointer; min-height: 60px; padding: 0.7rem 0.85rem; }
+.pos-item-btn:hover { background: rgba(107, 63, 42, 0.06); }
+.pos-item-btn__name { font-weight: 600; font-size: 0.98rem; }
+.pos-item-btn__meta { font-size: 0.85rem; opacity: 0.78; }
+.pos-cart { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.65rem; }
+.pos-cart__line { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; border-bottom: 1px solid rgba(107, 63, 42, 0.12); padding-bottom: 0.5rem; }
+.pos-cart__qty { display: flex; align-items: center; gap: 0.4rem; }
+.pos-totals { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.85rem 0; padding: 0.75rem; border-radius: 10px; background: rgba(107, 63, 42, 0.05); }
+.pos-totals > div { display: flex; justify-content: space-between; gap: 0.5rem; }
+.pos-totals__grand { font-size: 1.1rem; border-top: 1px solid rgba(107, 63, 42, 0.16); padding-top: 0.4rem; margin-top: 0.2rem; }
+.pos-flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.pos-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; }
+.pos-num-input { width: 96px; min-height: 44px; padding: 0.4rem 0.6rem; }
+.pos-slip__banner { padding: 0.5rem 0.75rem; border-radius: 8px; background: rgba(107, 63, 42, 0.08); }
+.table-wrap { width: 100%; overflow-x: auto; }

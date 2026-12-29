@@ -1,4 +1,5 @@
 import { viewDevices, viewEventMode } from "./event-mode.js";
+import { viewPos } from "./pos.js";
 import { clearUserOfflineData, enableUserOfflineData, flushSyncQueue, getPendingCount, suspendUserOfflineRefresh } from "./offline-db.js";
 import { api, beginSessionCheck, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
@@ -30,6 +31,7 @@ const userMeta = document.querySelector("[data-user-meta]");
 const ROUTES = {
   dashboard: ["owner", "admin", "staff"],
   "event-mode": ["owner", "admin", "staff"],
+  pos: ["owner", "admin", "staff"],
   devices: ["owner"],
   events: ["owner", "admin"],
   requests: ["owner", "admin"],
@@ -112,8 +114,8 @@ async function signOut({ everywhere = false } = {}) {
         const stillPending = await getPendingCount(prevUserId);
         if (stillPending > 0) {
           const ok = await confirmAction(
-            "Unsynced Event Mode items",
-            `${stillPending} item(s) on this iPad have not synced yet. Signing out will clear local Event Mode data on this device.`,
+            "Unsynced Event Mode or POS items",
+            `${stillPending} item(s) on this iPad have not synced yet. Signing out will clear local Event Mode and POS data on this device.`,
             "Sign out anyway"
           );
           if (!ok) return;
@@ -144,6 +146,7 @@ function navItems(role) {
   return [
     { route: "dashboard", label: "Dashboard" },
     { route: "event-mode", label: "Event Mode" },
+    { route: "pos", label: "POS" },
     { route: "events", label: "Events" },
     { route: "requests", label: "Requests" },
     { route: "schedule", label: "Schedule" },
@@ -166,6 +169,7 @@ function navItems(role) {
 const PAGE_TITLES = {
   dashboard: "Dashboard",
   "event-mode": "Event Mode",
+  pos: "POS",
   devices: "Devices",
   events: "Events",
   requests: "Booking requests",
@@ -744,6 +748,7 @@ async function renderRoute() {
   const views = {
     dashboard: viewDashboard,
     "event-mode": (m) => viewEventMode(m, currentUser),
+    pos: (m) => viewPos(m, currentUser),
     devices: (m) => viewDevices(m, currentUser),
     events: viewEvents,
     requests: viewRequests,
@@ -769,7 +774,7 @@ async function renderRoute() {
     await refreshDemoBar();
   } catch (err) {
     if (gen !== routeGen) return;
-    if ((err.code === "network" || navigator.onLine === false) && route !== "event-mode" && canAccess(currentUser.role, "event-mode")) {
+    if ((err.code === "network" || navigator.onLine === false) && route !== "event-mode" && route !== "pos" && canAccess(currentUser.role, "event-mode")) {
       offlineSession = true;
       pageMain.innerHTML = `<div class="portal-card" data-offline-view><h1>You are offline</h1><p class="muted">This page needs a connection. Event Mode can use the events downloaded to this iPad.</p><p><a class="btn btn-solid" href="#/event-mode">Open Event Mode</a></p></div>`;
       return;
