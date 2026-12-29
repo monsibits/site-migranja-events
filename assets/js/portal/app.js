@@ -1,3 +1,5 @@
+import { viewDevices, viewEventMode } from "./event-mode.js";
+import { clearUserOfflineData, flushSyncQueue, getPendingCount } from "./offline-db.js";
 import { api, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
   confirmAction,
@@ -27,6 +29,8 @@ const userMeta = document.querySelector("[data-user-meta]");
 
 const ROUTES = {
   dashboard: ["owner", "admin", "staff"],
+  "event-mode": ["owner", "admin", "staff"],
+  devices: ["owner"],
   events: ["owner", "admin"],
   requests: ["owner", "admin"],
   schedule: ["owner", "admin", "staff"],
@@ -97,6 +101,26 @@ let signingOut = false;
 let logoutMessage = "";
 
 async function signOut({ everywhere = false } = {}) {
+  const prevUserId = currentUser && currentUser.id;
+  if (prevUserId) {
+    try {
+      const pending = await getPendingCount(prevUserId);
+      if (pending > 0) {
+        if (navigator.onLine !== false) {
+          try { await flushSyncQueue(prevUserId, api); } catch {}
+        }
+        const stillPending = await getPendingCount(prevUserId);
+        if (stillPending > 0) {
+          const ok = await confirmAction(
+            "Unsynced Event Mode items",
+            `${stillPending} item(s) on this iPad have not synced yet. Signing out will clear local Event Mode data on this device.`,
+            "Sign out anyway"
+          );
+          if (!ok) return;
+        }
+      }
+    } catch {}
+  }
   signingOut = true;
   const hadToken = Boolean(getToken());
   currentUser = null;
@@ -107,6 +131,7 @@ async function signOut({ everywhere = false } = {}) {
     try { await api(path, { method: "POST", body: {} }); } catch { /* local session will still be cleared */ }
   }
   logoutMessage = everywhere ? "You have been signed out everywhere. Please sign in again." : "You've been signed out.";
+  if (prevUserId) { try { await clearUserOfflineData(prevUserId); } catch {} }
   clearToken();
   window.location.hash = "";
   renderLogin(logoutMessage);
@@ -116,6 +141,7 @@ async function signOut({ everywhere = false } = {}) {
 function navItems(role) {
   return [
     { route: "dashboard", label: "Dashboard" },
+    { route: "event-mode", label: "Event Mode" },
     { route: "events", label: "Events" },
     { route: "requests", label: "Requests" },
     { route: "schedule", label: "Schedule" },
@@ -129,6 +155,7 @@ function navItems(role) {
     { route: "finances", label: "Finances" },
     { route: "hr", label: "HR" },
     { route: "reports", label: "Reports" },
+    { route: "devices", label: "Devices" },
     { route: "users", label: "Users" },
     { route: "settings", label: "Settings" }
   ].filter((item) => canAccess(role, item.route));
@@ -136,6 +163,8 @@ function navItems(role) {
 
 const PAGE_TITLES = {
   dashboard: "Dashboard",
+  "event-mode": "Event Mode",
+  devices: "Devices",
   events: "Events",
   requests: "Booking requests",
   schedule: "Schedule",
@@ -650,6 +679,8 @@ async function renderRoute() {
   }
   const views = {
     dashboard: viewDashboard,
+    "event-mode": (m) => viewEventMode(m, currentUser),
+    devices: (m) => viewDevices(m, currentUser),
     events: viewEvents,
     requests: viewRequests,
     schedule: viewSchedule,
@@ -1435,3 +1466,13 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("resize", () => setNavOpen(isWide()));
 
 boot();
+
+// Auto-sync Event Mode queue when device comes back online
+if (typeof window !== "undefined" && !window.__mg_online_sync_wired) {
+  window.__mg_online_sync_wired = true;
+  window.addEventListener("online", () => {
+    if (currentUser && currentUser.id) {
+      flushSyncQueue(currentUser.id, api).catch(() => {});
+    }
+  });
+}

@@ -1,4 +1,15 @@
-export const API_BASE = "https://migranja-portal.migranja-events.workers.dev";
+const PREVIEW_API_BASE = "https://migranja-portal-preview.migranja-events.workers.dev";
+const LIVE_API_BASE = "https://migranja-portal.migranja-events.workers.dev";
+function resolveApiBase() {
+  if (typeof window !== "undefined" && window.location) {
+    const h = window.location.hostname || "";
+    if (h === "migranja-preview.pages.dev" || h.endsWith(".migranja-preview.pages.dev") || h === "localhost" || h === "127.0.0.1") {
+      return PREVIEW_API_BASE;
+    }
+  }
+  return LIVE_API_BASE;
+}
+export const API_BASE = resolveApiBase();
 export const TURNSTILE_SITE_KEY = "0x4AAAAAAGSrpXsnJmbKqvfS";
 
 const TOKEN_KEY = "mg_portal_session";
@@ -168,4 +179,19 @@ export async function downloadReport(table, format) {
   link.click();
   link.remove();
   URL.revokeObjectURL(href);
+}
+
+export async function fetchAuthBlobUrl(path) {
+  const token = getToken();
+  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const res = await fetch(`${API_BASE}${path}`, { headers });
+  if (!res.ok) throw new Error("Could not load private photo.");
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/portal/sw.js", { scope: "/portal/" }).catch(() => {});
+  });
 }

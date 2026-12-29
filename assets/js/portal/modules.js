@@ -384,6 +384,7 @@ export async function viewOpsDashboard({ clockHtml = "", main = ctx.main } = {})
   const chart = (dash && dash.chart) || [];
   const upcoming = (dash && dash.upcoming) || [];
   const lowStock = (dash && dash.lowStock) || [];
+  const openIncidents = (dash && dash.openIncidents) || [];
   const shifts = (shiftsData.shifts || []).filter((shift) => shift.date >= today).slice(0, 5);
   const tasks = (tasksData.tasks || []).filter((task) => task.status === "open").slice(0, 5);
 
@@ -391,6 +392,7 @@ export async function viewOpsDashboard({ clockHtml = "", main = ctx.main } = {})
   const ownerCards = isOwner() ? `
     <article class="portal-card"><p class="kicker">Revenue this month</p><p class="stat">${money(kpis.revenueMonth)}</p>${!demoOn && dash && dash.hasSample ? `<p class="tiny muted">Sample: ${money(sampleKpis.revenueMonth)}</p>` : ""}</article>
     <article class="portal-card"><p class="kicker">Unpaid balances</p><p class="stat">${money(kpis.unpaidBalance)}</p><p class="tiny muted">${kpis.unpaidCount || 0} open ${kpis.unpaidCount === 1 ? "event" : "events"}</p></article>
+    <article class="portal-card"><p class="kicker">Open incidents</p><p class="stat">${kpis.openIncidents ?? openIncidents.length}</p><p class="tiny muted"><a href="#/event-mode">Open Event Mode</a></p></article>
   ` : "";
 
   const sharedCards = `
@@ -438,6 +440,7 @@ export async function viewOpsDashboard({ clockHtml = "", main = ctx.main } = {})
       { key: "revenue", label: "Revenue", color: "#6b3f2a" },
       { key: "expenses", label: "Expenses", color: "#c4894a" }
     ]) : chartHtml}
+    ${isOwner() && openIncidents.length ? `<section class="stack-gap"><h2>Open event incidents</h2><ul class="stack-list">${openIncidents.map((inc) => `<li class="portal-card"><strong>${esc(inc.type)} (${esc(inc.severity)})</strong> · ${esc(inc.event_title || inc.event_id)}<p class="muted">${esc(inc.detail)}</p><p><a href="#/event-mode?event=${encodeURIComponent(inc.event_id)}&section=incidents">Open incident</a></p></li>`).join("")}</ul></section>` : ""}
     <div class="card-grid cols-2 stack-gap">
       <section><h2>Upcoming shifts</h2>${shiftList}<p><a href="#/schedule">Full schedule</a></p></section>
       <section><h2>Open tasks</h2>${taskList}<p><a href="#/tasks">All tasks</a></p></section>
@@ -598,7 +601,7 @@ function renderLeads(panel, data) {
         <td>${esc(row.name)}${sampleChip(row)}<br><span class="muted tiny">${esc(row.contact || "")}</span></td>
         <td>${esc([row.event_date, row.venue, row.type].filter(Boolean).join(" · ") || "—")}</td>
         <td>${canWrite("sales") ? `<select data-lead-stage data-id="${esc(row.id)}">${stages.map((s) => `<option ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : esc(row.status)}</td>
-        <td class="row-actions">${canWrite("sales") ? `<button class="btn btn-ghost" type="button" data-edit-lead="${esc(row.id)}">Edit</button>` : ""}${isOwner() ? `<a class="btn btn-ghost" href="#/sales?tab=quotes&lead=${esc(row.id)}">Quote</a>` : ""}</td>
+        <td class="row-actions">${canWrite("sales") ? `<button class="btn btn-ghost" type="button" data-edit-lead="${esc(row.id)}">Edit</button>` : ""}${canWrite("sales") ? `<a class="btn btn-ghost" href="#/sales?tab=quotes&lead=${esc(row.id)}">Quote</a>` : ""}</td>
       </tr>`).join("")}</tbody>
     </table></div>` : emptyState("No leads yet", "New inquiries will show up here in the pipeline.")}
   `;
@@ -658,7 +661,7 @@ function renderPackages(panel, data) {
       <p>${esc(row.description || "")}</p>
       ${isOwner() ? `<p class="stat">${money(row.base_fee)}</p><p class="muted tiny">${row.included_pax ? `Includes ${row.included_pax} pax` : ""}${row.extra_pax_price ? ` · extra pax ${money(row.extra_pax_price)}` : ""}</p>` : `<p class="muted tiny">${row.included_pax ? `${row.included_pax} pax` : ""} ${row.hours ? `· ${row.hours} hours` : ""}</p>`}
       ${row.inclusions ? `<p class="muted tiny">${esc(row.inclusions)}</p>` : ""}
-      ${isOwner() ? `<p><a class="btn btn-solid" href="#/sales?tab=quotes&package=${esc(row.id)}">Quote this package</a></p>` : ""}
+      ${canWrite("sales") ? `<p><a class="btn btn-solid" href="#/sales?tab=quotes&package=${esc(row.id)}">Quote this package</a></p>` : ""}
     </article>`).join("")}</div>` : emptyState("No packages yet", "The owner can add packages to use on quotes.");
 }
 
@@ -711,7 +714,7 @@ function renderQuotes(panel, data) {
   const preLead = params().get("lead") || "";
   const pkg = packages.find((row) => row.id === prePackage);
   panel.innerHTML = `
-    ${isOwner() ? `<details class="portal-card" ${prePackage || preLead ? "open" : ""}><summary>New quote from a package</summary>
+    ${canWrite("sales") ? `<details class="portal-card" ${prePackage || preLead ? "open" : ""}><summary>New quote from a package</summary>
       <form class="portal-form" data-add-quote>
         <div class="field"><label for="q-client">Client name</label><input id="q-client" name="client_name" required list="q-client-list"></div>
         <datalist id="q-client-list">${clients.map((c) => `<option value="${esc(c.name)}"></option>`).join("")}</datalist>
@@ -729,17 +732,17 @@ function renderQuotes(panel, data) {
         <button class="btn btn-solid" type="submit">Create quote</button>
       </form></details>` : ""}
     ${rows.length ? `<div class="table-wrap"><table class="data">
-      <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${isOwner() ? "<th>Total</th>" : ""}<th></th></tr></thead>
+      <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${canWrite("sales") ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
         <td>${esc(row.number || "")}${sampleChip(row)}</td>
         <td>${esc(row.client_name || "")}</td>
         <td>${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
         <td>${esc(row.status || "")}</td>
-        ${isOwner() ? `<td>${money(row.total)}</td>` : ""}
+        ${canWrite("sales") ? `<td>${money(row.total)}</td>` : ""}
         <td class="row-actions">
-          ${isOwner() && row.status !== "accepted" ? `<button class="btn btn-ghost" type="button" data-edit-quote="${esc(row.id)}">Edit</button>` : ""}
+          ${canWrite("sales") && row.status !== "accepted" ? `<button class="btn btn-ghost" type="button" data-edit-quote="${esc(row.id)}">Edit</button>` : ""}
           <button class="btn btn-ghost" type="button" data-print-quote="${esc(row.id)}">Print</button>
-          ${isOwner() && row.status !== "accepted" && row.status !== "rejected" ? `<button class="btn btn-solid" type="button" data-accept-quote="${esc(row.id)}">Accept</button>` : ""}
+          ${canWrite("sales") && row.status !== "accepted" && row.status !== "rejected" ? `<button class="btn btn-solid" type="button" data-accept-quote="${esc(row.id)}">Accept</button>` : ""}
         </td>
       </tr>`).join("")}</tbody>
     </table></div>` : emptyState("No quotes yet", "Create a quote from a package to send to a client.")}
