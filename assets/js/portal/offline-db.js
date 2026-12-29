@@ -236,13 +236,21 @@ export async function flushSyncQueue(userId, apiFn) {
     const byUuid = new Map(results.map((r) => [r.client_uuid, r]));
     const doneUuids = new Set(results.filter((r) => r.ok).map((r) => r.client_uuid));
     let failedNow = 0;
+    let expiredNow = 0;
     const db = await openUserDb(userId);
     if (db) {
       const tx = db.transaction("queue", "readwrite");
       const store = tx.objectStore("queue");
       for (const op of ops) {
         const result = byUuid.get(op.client_uuid);
-        if (doneUuids.has(op.client_uuid)) store.delete(op.client_uuid);
+        const expired = Boolean(result && result.ok && result.result && result.result.skip_reason === "expired");
+        if (expired) {
+          expiredNow += 1;
+          const changedAt = result.result.changed_at || op.created_at;
+          store.put({ ...op, status: "failed", skipped: true, skip_reason: "expired",
+            error: `This change from ${new Date(changedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} is older than 30 days and was not applied.`,
+            failed_at: new Date().toISOString() });
+        } else if (doneUuids.has(op.client_uuid)) store.delete(op.client_uuid);
         else if (result && isPermanentRejection(result)) {
           failedNow += 1;
           store.put({ ...op, status: "failed", failed_status: Number(result.status), error: result.error || "The server rejected this change.", failed_at: new Date().toISOString() });
@@ -255,7 +263,7 @@ export async function flushSyncQueue(userId, apiFn) {
     await setLastSyncAt(userId, syncedAt);
     const pending = await getPendingCount(userId);
     const failed = (await getFailedOps(userId)).length;
-    const summary = { synced: doneUuids.size, pending, failed, failedNow, results, synced_at: syncedAt, offline: false };
+    const summary = { synced: doneUuids.size - expiredNow, pending, failed, failedNow, expiredNow, results, synced_at: syncedAt, offline: false };
     notifyQueueChanged(summary);
     return summary;
   })();

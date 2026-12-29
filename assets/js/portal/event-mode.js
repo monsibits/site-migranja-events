@@ -40,7 +40,9 @@ async function syncBannerHtml(userId, backend) {
   const deviceName = getDeviceName();
   const statusText = pending > 0
     ? `Saved on this iPad · ${pending} waiting to sync`
-    : lastSync
+    : failedOps.some((op) => op.skipped)
+      ? "Some older changes were skipped · review below"
+      : lastSync
       ? `All synced · Last sync ${formatDateTime(lastSync)}`
       : "Ready for event day";
   return `
@@ -56,10 +58,10 @@ async function syncBannerHtml(userId, backend) {
         <button class="btn btn-ghost em-btn" type="button" data-em-rename-device>Rename iPad</button>
       </div>
       ${failedOps.length ? `<div class="em-failed" data-em-failed>
-        <p><strong>${failedOps.length} change(s) were rejected by the server</strong> and will not be retried. Review them and discard the ones you no longer need.</p>
+        <p><strong data-em-failed-title>${failedSummary(failedOps)}</strong> These changes will not be retried. Review them before removing them from this iPad.</p>
         <ul class="em-failed__list">
-          ${failedOps.map((op) => `<li>
-            <span>${esc(describeOp(op))}</span>
+          ${failedOps.map((op) => `<li${op.skipped ? " data-em-skipped" : ""}>
+            <span>${esc(describeOp(op))}${op.skipped && op.payload && op.payload.note ? `: ${esc(op.payload.note)}` : ""}</span>
             <span class="muted">${esc(op.error || "Rejected")}${op.failed_status ? ` (${esc(op.failed_status)})` : ""}</span>
             <button class="btn btn-ghost em-btn" type="button" data-em-discard="${esc(op.client_uuid)}">Discard</button>
           </li>`).join("")}
@@ -68,6 +70,15 @@ async function syncBannerHtml(userId, backend) {
       ${backend ? `<p class="muted tiny em-sync-bar__meta">Photo storage: ${esc(storageLabel(backend))}</p>` : ""}
     </div>
   `;
+}
+
+function failedSummary(ops) {
+  const skipped = ops.filter((op) => op.skipped).length;
+  const rejected = ops.length - skipped;
+  return [
+    rejected ? `${rejected} change(s) were rejected by the server.` : "",
+    skipped ? `${skipped} older change(s) were skipped.` : ""
+  ].filter(Boolean).join(" ");
 }
 
 function describeOp(op) {
@@ -113,6 +124,7 @@ function bindSyncBar(main, user, reloadFn) {
     try {
       const res = await flushSyncQueue(user.id, api);
       if (res.offline) showToast("Offline — queued changes stay saved on this iPad.");
+      else if (res.expiredNow) showToast(`${res.expiredNow} older change(s) were skipped. See the list on this iPad.`);
       else showToast(res.synced ? `Synced ${res.synced} item(s).` : "Everything is already synced.");
       await reloadFn();
     } catch (err) {
@@ -477,7 +489,7 @@ function renderRunSheet(panel, user, ev, data, reload) {
     <div class="row-actions" style="margin-bottom:1rem">
       <button class="btn btn-solid em-btn" type="button" data-gen-timeline>Create steps from event timeline</button>
     </div>
-    <details class="portal-card"><summary>Add run sheet step</summary>
+    <details class="portal-card em-add-details"><summary>Add run sheet step</summary>
       <form class="portal-form" data-add-step>
         <div class="field"><label for="rs-time">Time</label><input id="rs-time" name="time" type="time" placeholder="14:00"></div>
         <div class="field"><label for="rs-title">Step</label><input id="rs-title" name="title" required placeholder="Sound check"></div>
@@ -774,6 +786,7 @@ function renderIncidents(panel, user, ev, data, reload) {
             </div>
             <span class="chip ${inc.status === "resolved" ? "chip-confirmed" : "chip-pending"}">${esc(inc.status)}</span>
           </div>
+          ${inc.resolution_notes ? `<p class="em-resolution-note"><strong>Resolution note:</strong> ${esc(inc.resolution_notes)}</p>` : ""}
           ${(inc.attachments || []).length ? `<div class="em-thumb-row">${inc.attachments.map((a) => `<img class="em-thumb" ${photoSrcAttr(a, a.filename || "Incident photo")} >`).join("")}</div>` : ""}
           ${inc.local ? `<p class="muted">Saved on this iPad · waiting to sync</p>` : ""}
           ${inc.status === "open" && !inc.local ? `<div class="em-card-actions"><button class="btn btn-solid em-btn" type="button" data-resolve-inc="${esc(inc.id)}">Mark resolved</button></div>` : ""}
@@ -835,7 +848,7 @@ function renderIncidents(panel, user, ev, data, reload) {
 function renderArrivals(panel, user, ev, data, reload) {
   const arrivals = data.arrivals || [];
   panel.innerHTML = `
-    <details class="portal-card"><summary>Add expected arrival</summary>
+    <details class="portal-card em-add-details"><summary>Add expected arrival</summary>
       <form class="portal-form" data-add-arrival>
         <div class="field"><label for="ar-kind">Kind</label>
           <select id="ar-kind" name="kind">

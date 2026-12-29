@@ -1129,12 +1129,18 @@ table.data td.row-actions .action-group {
   min-width: 44px;
   margin-top: 0;
 }
-.em-brief > summary {
+.em-brief > summary,
+.em-add-details > summary {
   min-height: 44px;
   display: flex;
   align-items: center;
   font-size: 1rem;
   cursor: pointer;
+}
+.em-resolution-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.75rem 0 0;
 }
 #main .tiny,
 #main .kicker,
