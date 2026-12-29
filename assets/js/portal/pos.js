@@ -12,9 +12,28 @@ import {
   newUuid,
   savePosBundle
 } from "./offline-db.js";
-import { openModal, showToast } from "./modules.js";
+import { showToast } from "./modules.js";
 
 const esc = escapeHtml;
+
+function openModal({ title, body }) {
+  document.querySelectorAll(".pos-modal-backdrop").forEach((el) => el.remove());
+  const backdrop = document.createElement("div");
+  backdrop.className = "mg-modal-backdrop pos-modal-backdrop";
+  backdrop.innerHTML = `
+    <div class="mg-modal" role="dialog" aria-modal="true">
+      <div class="pos-flex-between" style="margin-bottom:0.75rem">
+        <h2 style="margin:0">${esc(title)}</h2>
+        <button type="button" class="btn btn-ghost pos-touch" data-pos-modal-close>Close</button>
+      </div>
+      <div>${body}</div>
+    </div>`;
+  const close = () => backdrop.remove();
+  backdrop.querySelector("[data-pos-modal-close]")?.addEventListener("click", close);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+  document.body.append(backdrop);
+  return { close, backdrop };
+}
 
 function php(cents) {
   const n = Number(cents || 0) / 100;
@@ -530,7 +549,7 @@ export async function viewPos(main, user) {
         try {
           await api(`/api/pos/sales/${encodeURIComponent(sid)}/void`, { method: "POST", body: { uuid: newUuid(), device_id: deviceId, reason } });
           showToast("Sale voided. Ring up a new sale if needed.");
-          document.querySelector(".modal-backdrop")?.remove();
+          document.querySelector(".pos-modal-backdrop")?.remove();
           await loadBootstrap(false).catch(() => {});
           await render();
         } catch (err) { showToast(err.message, "error"); }
@@ -553,7 +572,7 @@ export async function viewPos(main, user) {
         try {
           await api(`/api/pos/sales/${encodeURIComponent(sid)}/void-request`, { method: "POST", body: { uuid: newUuid(), device_id: deviceId, reason } });
           showToast("Void request sent to the Owner.");
-          document.querySelector(".modal-backdrop")?.remove();
+          document.querySelector(".pos-modal-backdrop")?.remove();
         } catch (err) { showToast(err.message, "error"); }
       });
     }));
@@ -860,7 +879,7 @@ export async function viewPos(main, user) {
             }
           });
           showToast("Payment recorded and allocated.");
-          document.querySelector(".modal-backdrop")?.remove();
+          document.querySelector(".pos-modal-backdrop")?.remove();
           await render();
         } catch (err) { showToast(err.message, "error"); }
       });
