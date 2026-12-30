@@ -507,10 +507,10 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   }
   .pos-shell .portal-head h1 { font-size: 1.15rem; }
   .pos-tabs { display: flex; flex-wrap: nowrap; gap: 6px; }
-  .pos-tabs .btn { min-height: 40px; padding: 4px 10px; }
+  .pos-tabs .btn { min-height: 44px; padding: 4px 10px; }
   .pos-shift-banner { padding: 6px 10px; }
   .pos-item-btn { min-height: 64px; padding: 8px; }
-  .em-event-grid .btn, .em-event-grid button { min-height: 40px; }
+  .em-event-grid .btn, .em-event-grid button { min-height: 44px; }
 }
 @media (orientation: landscape) and (min-width: 901px) and (max-height: 860px) {
   .em-card-actions { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
@@ -599,4 +599,24 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
     white-space: nowrap;
     justify-content: center;
   }
+}
+
+/* Regression follow-up: readable client schedules, wrapping signed copies, wider text links. */
+.client-body .client-schedule__meta dt,
+.client-body .client-status { font-size: 15px; }
+.portal-main a:not(.btn) { min-width: 44px; justify-content: center; box-sizing: border-box; }
+[data-sales-panel],
+[data-signed-copy-panel],
+[data-proof-detail] { min-width: 0; max-width: 100%; }
+.portal-main .signed-copy,
+.client-body .signed-copy { overflow-wrap: anywhere; word-break: normal; }
+.portal-main .signed-copy *,
+.client-body .signed-copy * { overflow-wrap: anywhere; }
+.portal-main .signed-copy .table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
+.portal-main .signed-copy img,
+.client-body .signed-copy img { max-width: 100%; height: auto; }
+.portal-main { min-width: 0; }
+@media (max-width: 900px) {
+  .portal-main .card-grid:has([data-signed-copy-panel]),
+  .portal-main :has(> [data-signed-copy-panel]) { min-width: 0; max-width: 100%; }
 }
