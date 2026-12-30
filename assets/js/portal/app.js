@@ -1220,7 +1220,7 @@ async function viewFinances(main = pageMain) {
       <article class="portal-card"><p class="kicker">Balance</p><p class="stat">${formatMoney(totals.balance)}</p></article>
     </div>
     ${!data.demoMode && hasSample ? `<p class="muted">Sample totals: ${formatMoney(sampleTotals.fees)} contract · ${formatMoney(sampleCollected)} collected · ${formatMoney(sampleTotals.balance)} balance. These are not included in the cards above.</p>` : ""}
-    <div class="table-wrap stack-gap">
+    <div class="table-wrap stack-gap finance-table">
       <table class="data">
         <thead><tr><th>Date</th><th>Event</th><th>Contract</th><th>Collected</th><th>Balance</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="5">No figures yet.</td></tr>`}</tbody>
