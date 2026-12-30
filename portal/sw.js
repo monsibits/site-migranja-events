@@ -13,6 +13,7 @@ const SHELL_URLS = [
   "/assets/js/portal/app.js",
   "/assets/js/portal/modules.js",
   "/assets/js/portal/client-links.js",
+  "/assets/js/portal/client-review.js",
   "/assets/js/portal/event-mode.js",
   "/assets/js/portal/pos.js",
   "/assets/js/portal/offline-db.js",

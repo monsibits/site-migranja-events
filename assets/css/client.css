@@ -24,6 +24,7 @@
 .client-schedule__item { border: 1px solid #f0e6dc; border-radius: 10px; padding: 10px 12px; background: #fffdf9; }
 .client-schedule__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-transform: capitalize; }
 .client-schedule__meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; margin: 8px 0 0; }
+.client-schedule__field { min-width: 0; }
 .client-schedule__meta dt { font-size: .85rem; color: #6d5d52; }
 .client-schedule__meta dd { margin: 0; font-weight: 600; white-space: nowrap; }
 .client-status { font-size: .85rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f3ece3; color: #4a3a34; text-transform: capitalize; }

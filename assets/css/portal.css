@@ -1269,3 +1269,7 @@ table.data td.row-actions .action-group {
 @media (max-width: 719px) {
   .pos-recent-sales table.data { table-layout: auto; }
 }
+
+/* Payment proof review */
+.proof-review-title { overflow-wrap: anywhere; }
+[data-proof-detail] td { overflow-wrap: normal; }

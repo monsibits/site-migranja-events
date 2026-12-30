@@ -190,8 +190,8 @@ async function showProof(panel, id) {
     : `<img src="${esc(file)}" alt="Payment proof" style="max-width:100%;height:auto;border:1px solid #eadfd3;border-radius:8px">`;
   slot.innerHTML = `
     <section class="portal-card">
-      <h2>Proof for ${esc(p.client_name || "client")} ${esc(p.contract_number || "")}</h2>
-      <div class="proof-review-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px">
+      <h2 class="proof-review-title">Proof for ${esc(p.client_name || "client")} ${esc(p.contract_number || "")}</h2>
+      <div class="proof-review-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px">
         <div>
           <h3>Uploaded proof</h3>
           <p class="muted tiny">${esc(p.filename || "")} · ${esc(p.mime || "")} · ${esc(day(p.created_at))} · ${esc(p.status || "")}</p>

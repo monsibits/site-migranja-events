@@ -46,7 +46,9 @@ function scheduleList(rows) {
     head.append(el("strong", r.kind), el("span", r.status, `client-status client-status--${String(r.status || "").replace(/[^a-z]/gi, "")}`));
     const meta = el("dl", null, "client-schedule__meta");
     [["Due", shortDate(r.due_date)], ["Amount", money(r.amount)], ["Paid", money(r.paid)]].forEach(([k, v]) => {
-      meta.append(el("dt", k), el("dd", v));
+      const field = el("div", null, "client-schedule__field");
+      field.append(el("dt", k), el("dd", v));
+      meta.append(field);
     });
     item.append(head, meta);
     list.append(item);
