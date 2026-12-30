@@ -838,10 +838,13 @@ function renderQuotes(panel, data) {
 }
 
 function renderContracts(panel, data) {
-  const rows = data.contracts.contracts || [];
+  const selectedContract = params().get("contract");
+  const rows = (data.contracts.contracts || []).filter((row) => !selectedContract || row.id === selectedContract);
   const quotes = data.quotes.quotes || [];
   panel.innerHTML = `
-    ${isOwner() ? `<details class="portal-card"><summary>New contract</summary>
+    ${selectedContract ? `<p><a class="oversight-link" href="#/sales?tab=contracts">Show all contracts</a></p>` : ""}
+    ${selectedContract && !rows.length ? emptyState("Contract not found", "This contract is not available.") : ""}
+    ${!selectedContract && isOwner() ? `<details class="portal-card"><summary>New contract</summary>
       <form class="portal-form" data-add-contract>
         <div class="field"><label for="ct-client">Client name</label><input id="ct-client" name="client_name" required></div>
         <div class="field"><label for="ct-date">Event date</label><input id="ct-date" name="event_date" type="date"></div>
@@ -1063,13 +1066,15 @@ export async function viewHousekeeping(main = ctx.main) {
 }
 
 function renderHkJobs(panel, jobsData, areasData, templatesData) {
-  const jobs = jobsData.jobs || [];
+  const selectedChecklist = params().get("checklist");
+  const jobs = (jobsData.jobs || []).filter((job) => !selectedChecklist || job.id === selectedChecklist);
   const statuses = jobsData.statuses || [];
   const kinds = jobsData.kinds || ["pre", "post", "daily", "deep"];
   const areas = areasData.areas || [];
   const templates = templatesData.templates || [];
-  const canCreate = role() !== "staff";
+  const canCreate = role() !== "staff" && !selectedChecklist;
   panel.innerHTML = `
+    ${selectedChecklist ? `<p><a class="oversight-link" href="#/housekeeping?tab=jobs">Show all jobs</a></p>` : ""}
     ${canCreate ? `<details class="portal-card"><summary>New cleaning job</summary>
       <form class="portal-form" data-add-job>
         <div class="field"><label for="job-title">Title</label><input id="job-title" name="title" required maxlength="160"></div>
