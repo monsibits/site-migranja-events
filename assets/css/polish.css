@@ -1,0 +1,523 @@
+/* Mi Granja portal visual polish.
+   One set of tokens on top of the site brand (Lora headings, DM Sans text,
+   terracotta accents, warm cream surfaces). CSS only: no logic changes. */
+
+:root {
+  /* Brand */
+  --mg-terracotta: #a4381b;
+  --mg-terracotta-deep: #7c2a14;
+  --mg-terracotta-soft: #f6e6dc;
+  --mg-brown: #6b3f2a;
+  --mg-gold: #b8863b;
+  --mg-cream: #fff8ec;
+  --mg-cream-deep: #f7ecd9;
+  --mg-ink: #2e2420;
+  --mg-ink-soft: #4a3a34;
+  --mg-line: #e6dfd4;
+  --mg-line-strong: #d6c9b6;
+  --mg-white: #ffffff;
+  --mg-success: #2f6b3a;
+  --mg-success-soft: #e6f1e6;
+  --mg-warning: #8a5a12;
+  --mg-warning-soft: #fbf0d9;
+  --mg-danger: #8b1e12;
+  --mg-danger-soft: #fbeeee;
+
+  /* Spacing */
+  --mg-space-1: 0.25rem;
+  --mg-space-2: 0.5rem;
+  --mg-space-3: 0.75rem;
+  --mg-space-4: 1rem;
+  --mg-space-5: 1.5rem;
+  --mg-space-6: 2rem;
+  --mg-space-7: 3rem;
+
+  /* Radius and shadow */
+  --mg-radius-sm: 0.5rem;
+  --mg-radius: 0.875rem;
+  --mg-radius-lg: 1.25rem;
+  --mg-radius-pill: 999px;
+  --mg-shadow-1: 0 1px 2px rgba(46, 36, 32, 0.05), 0 6px 18px rgba(46, 36, 32, 0.05);
+  --mg-shadow-2: 0 2px 6px rgba(46, 36, 32, 0.06), 0 14px 34px rgba(46, 36, 32, 0.09);
+  --mg-shadow-3: 0 24px 60px rgba(46, 36, 32, 0.16);
+
+  /* Type scale: body text never below 15px */
+  --mg-text-xs: 0.9375rem;
+  --mg-text-sm: 0.9375rem;
+  --mg-text-md: 1rem;
+  --mg-text-lg: 1.125rem;
+  --mg-text-xl: 1.375rem;
+  --mg-text-2xl: clamp(1.75rem, 3.2vw, 2.35rem);
+  --mg-text-3xl: clamp(2.1rem, 4vw, 2.9rem);
+
+  --mg-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --mg-fast: 140ms;
+  --mg-slow: 260ms;
+}
+
+/* ---------- Base surfaces ---------- */
+.portal-body {
+  background:
+    radial-gradient(1200px 500px at 100% -10%, rgba(184, 134, 59, 0.10), transparent 60%),
+    radial-gradient(900px 420px at -10% 0%, rgba(164, 56, 27, 0.06), transparent 60%),
+    var(--mg-cream);
+  font-size: var(--mg-text-md);
+}
+
+.portal-body :is(h1, h2, h3) { letter-spacing: -0.01em; }
+.portal-body h1 { font-size: var(--mg-text-2xl); }
+.portal-body h2 { font-size: var(--mg-text-xl); }
+
+/* Readable minimum sizes */
+.portal-body :is(.tiny, .kicker, .req, .chip, .nav-badge, .portal-brand__tag, .bar-chart__label, .legend, table.data th, .pos-item-btn__meta),
+.portal-body .demo-mode-bar,
+.portal-body .demo-mode-bar p,
+.portal-body .demo-toggle,
+.client-body .client-muted {
+  font-size: 15px;
+}
+.portal-body svg text { font-size: 15px; }
+@media (max-width: 719px) {
+  .portal-top .portal-nav-toggle,
+  .portal-top .portal-account-toggle { font-size: 15px; min-height: 44px; }
+}
+.portal-body .cal__day span.tag { font-size: 0.75rem; }
+
+/* ---------- Header ---------- */
+.portal-top {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(140%) blur(8px);
+  border-bottom: 1px solid var(--mg-line);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6), 0 6px 20px rgba(46, 36, 32, 0.04);
+}
+.portal-brand img { width: 3rem; height: auto; }
+.portal-brand__name { font-size: var(--mg-text-lg); color: var(--mg-ink); }
+.portal-brand__tag { letter-spacing: 0.04em; text-transform: uppercase; font-weight: 600; }
+
+/* ---------- Navigation ---------- */
+.portal-nav a {
+  gap: var(--mg-space-3);
+  justify-content: flex-start;
+  border-radius: var(--mg-radius-sm);
+  font-size: var(--mg-text-md);
+  transition: background-color var(--mg-fast) var(--mg-ease), color var(--mg-fast) var(--mg-ease), transform var(--mg-fast) var(--mg-ease);
+}
+.portal-nav a::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  background: currentColor;
+  opacity: 0.72;
+  -webkit-mask: var(--mg-nav-icon, var(--mg-icon-dot)) center / contain no-repeat;
+  mask: var(--mg-nav-icon, var(--mg-icon-dot)) center / contain no-repeat;
+}
+.portal-nav a .nav-badge { margin-left: auto; }
+.portal-nav a:hover { background: var(--mg-cream-deep); }
+.portal-nav a[aria-current="page"] {
+  background: var(--mg-terracotta-soft);
+  color: var(--mg-terracotta-deep);
+  box-shadow: inset 3px 0 0 var(--mg-terracotta);
+}
+.portal-nav a[aria-current="page"]::before { opacity: 1; }
+
+.portal-nav {
+  --mg-icon-dot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E");
+}
+.portal-nav a[href="#/dashboard"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='8' height='8' rx='1.5'/%3E%3Crect x='13' y='3' width='8' height='5' rx='1.5'/%3E%3Crect x='13' y='10' width='8' height='11' rx='1.5'/%3E%3Crect x='3' y='13' width='8' height='8' rx='1.5'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/event-mode"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.2 5.3L20 9l-4.3 3.8L17 19l-5-3-5 3 1.3-6.2L4 9l5.8-.7z'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/pos"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8h16l-1.2 11.2a2 2 0 0 1-2 1.8H7.2a2 2 0 0 1-2-1.8z'/%3E%3Cpath d='M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/events"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/requests"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z'/%3E%3Cpath d='M3.5 6.5L12 13l8.5-6.5'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/schedule"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3.5 2'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/tasks"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='2'/%3E%3Cpath d='M8 9l1.5 1.5L12 8M8 15l1.5 1.5L12 14M14.5 9.5H17M14.5 15.5H17'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/attendance"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.5 21a7.5 7.5 0 0 1 15 0'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/announcements"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10v4h3l7 4V6l-7 4z'/%3E%3Cpath d='M17.5 9a4 4 0 0 1 0 6'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/sales"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19h16'/%3E%3Cpath d='M6 15l4-5 4 3 5-7'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/housekeeping"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z'/%3E%3Cpath d='M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/inventory"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z'/%3E%3Cpath d='M3 7.5l9 4.5 9-4.5M12 12v9'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/accounting"],
+.portal-nav a[href="#/finances"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='3' y='6' width='18' height='13' rx='2'/%3E%3Cpath d='M3 10h18M7 15h4'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/hr"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3.5'/%3E%3Cpath d='M2.5 20a6.5 6.5 0 0 1 13 0'/%3E%3Ccircle cx='17' cy='9' r='2.5'/%3E%3Cpath d='M16 14.5a5 5 0 0 1 5.5 5'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/reports"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 3h8l4 4v14H6z'/%3E%3Cpath d='M14 3v4h4M9 12h6M9 16h6'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/devices"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Crect x='5' y='3' width='14' height='18' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/users"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.5 21a7.5 7.5 0 0 1 15 0'/%3E%3C/svg%3E"); }
+.portal-nav a[href="#/settings"] { --mg-nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'/%3E%3C/svg%3E"); }
+
+/* ---------- Cards ---------- */
+.portal-card,
+.cal-card {
+  border: 1px solid var(--mg-line);
+  border-radius: var(--mg-radius);
+  box-shadow: var(--mg-shadow-1);
+  background: var(--mg-white);
+  transition: box-shadow var(--mg-slow) var(--mg-ease), transform var(--mg-slow) var(--mg-ease), border-color var(--mg-slow) var(--mg-ease);
+}
+.card-grid > .portal-card { position: relative; overflow: hidden; }
+.card-grid > .portal-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: linear-gradient(180deg, var(--mg-terracotta), var(--mg-gold));
+}
+@media (hover: hover) {
+  .card-grid > .portal-card:hover,
+  .stack-list > .portal-card:hover,
+  .pipeline-card:hover {
+    box-shadow: var(--mg-shadow-2);
+    transform: translateY(-2px);
+    border-color: var(--mg-line-strong);
+  }
+}
+.kicker {
+  font-size: var(--mg-text-xs);
+  letter-spacing: 0.1em;
+  color: var(--mg-terracotta);
+}
+.stat { font-size: clamp(1.75rem, 3vw, 2.25rem); color: var(--mg-ink); }
+
+.page-head {
+  padding-bottom: var(--mg-space-4);
+  border-bottom: 1px solid var(--mg-line);
+  margin-bottom: var(--mg-space-5);
+}
+.page-head h1 { font-family: var(--font-display); }
+
+/* Time clock */
+.clock-card {
+  background: linear-gradient(135deg, #ffffff 0%, #fffaf1 100%);
+  border-color: var(--mg-line-strong);
+}
+
+/* ---------- Empty states ---------- */
+.empty-state {
+  text-align: center;
+  padding: var(--mg-space-6) var(--mg-space-5);
+  background: linear-gradient(180deg, #ffffff, #fffaf2);
+  border-style: dashed;
+  border-color: var(--mg-line-strong);
+}
+.empty-state::before {
+  content: "";
+  display: block;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: 0 auto var(--mg-space-3);
+  border-radius: 50%;
+  background: var(--mg-cream-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4381b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8l8-4 8 4v8l-8 4-8-4z'/%3E%3Cpath d='M4 8l8 4 8-4M12 12v8'/%3E%3C/svg%3E") center / 1.7rem no-repeat;
+}
+.empty-state h2 { margin: 0 0 var(--mg-space-2); }
+.empty-state p { margin: 0 auto; max-width: 42ch; }
+
+/* ---------- Buttons, fields, chips ---------- */
+.portal-body .btn {
+  border-radius: var(--mg-radius-sm);
+  min-height: 44px;
+  transition: background-color var(--mg-fast) var(--mg-ease), color var(--mg-fast) var(--mg-ease), border-color var(--mg-fast) var(--mg-ease), box-shadow var(--mg-fast) var(--mg-ease), transform var(--mg-fast) var(--mg-ease);
+}
+.portal-body .btn-solid { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.2) inset, 0 6px 14px rgba(164, 56, 27, 0.18); }
+.portal-body .btn:active { transform: translateY(1px); }
+.portal-body :is(input, select, textarea) {
+  border-radius: var(--mg-radius-sm);
+  font-size: var(--mg-text-md);
+  transition: border-color var(--mg-fast) var(--mg-ease), box-shadow var(--mg-fast) var(--mg-ease);
+}
+.portal-body :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--mg-terracotta);
+  box-shadow: 0 0 0 3px rgba(164, 56, 27, 0.18);
+}
+.portal-body :is(a, button, summary):focus-visible {
+  outline: 3px solid rgba(164, 56, 27, 0.45);
+  outline-offset: 2px;
+}
+.chip { border-radius: var(--mg-radius-pill); font-weight: 600; letter-spacing: 0.01em; }
+
+/* ---------- Tables ---------- */
+.table-wrap {
+  border: 1px solid var(--mg-line);
+  border-radius: var(--mg-radius);
+  background: var(--mg-white);
+  box-shadow: var(--mg-shadow-1);
+}
+.table-wrap table.data { border: 0; }
+table.data th {
+  background: var(--mg-cream);
+  color: var(--mg-ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+table.data tbody tr { transition: background-color var(--mg-fast) var(--mg-ease); }
+@media (hover: hover) { table.data tbody tr:hover { background: #fffaf2; } }
+
+.tab-bar .btn, .filter-tabs button { border-radius: var(--mg-radius-pill); }
+.tab-bar .btn[aria-selected="true"], .filter-tabs button[aria-pressed="true"] {
+  background: var(--mg-terracotta);
+  border-color: var(--mg-terracotta);
+  color: var(--mg-white);
+}
+
+details.portal-card > summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+/* ---------- Login ---------- */
+#login-screen .login-main {
+  place-items: center;
+  padding: var(--mg-space-6) var(--mg-space-4) var(--mg-space-7);
+}
+#login-screen .login-card {
+  position: relative;
+  width: min(100%, 28rem);
+  padding: var(--mg-space-6) var(--mg-space-5) var(--mg-space-5);
+  border-radius: var(--mg-radius-lg);
+  box-shadow: var(--mg-shadow-3);
+  border-color: var(--mg-line);
+  overflow: hidden;
+  animation: mg-rise var(--mg-slow) var(--mg-ease) both;
+}
+#login-screen .login-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  background: linear-gradient(90deg, var(--mg-terracotta), var(--mg-gold));
+}
+#login-screen .login-card h1 { font-size: var(--mg-text-3xl); margin: var(--mg-space-1) 0 var(--mg-space-2); }
+#login-screen .login-card .btn-solid { width: 100%; min-height: 50px; font-size: var(--mg-text-lg); }
+#login-screen .portal-top { background: transparent; box-shadow: none; border-bottom: 0; }
+
+@media (min-width: 960px) {
+  #login-screen .login-main {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+    gap: var(--mg-space-7);
+    width: min(100% - 3rem, 68rem);
+    margin-inline: auto;
+    align-items: center;
+    min-height: calc(100vh - 6rem);
+  }
+  #login-screen .login-main::before {
+    content: "Welcome to the Mi Granja team.\A Your events, checklists and sales, all in one place.";
+    white-space: pre-line;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: clamp(2rem, 3.4vw, 3rem);
+    line-height: 1.2;
+    color: var(--mg-ink);
+    padding: var(--mg-space-6);
+    border-left: 4px solid var(--mg-gold);
+  }
+}
+
+@keyframes mg-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.portal-main > * { animation: mg-rise var(--mg-slow) var(--mg-ease) both; }
+
+/* ---------- Event Mode ---------- */
+.em-event-card { border-left: 4px solid var(--mg-gold); }
+.em-sync-bar {
+  border-radius: var(--mg-radius);
+  border: 1px solid var(--mg-line);
+  box-shadow: var(--mg-shadow-1);
+}
+.em-check-row { border-radius: var(--mg-radius-sm); transition: background-color var(--mg-fast) var(--mg-ease); }
+.em-tabs .em-tab, .em-tab { border-radius: var(--mg-radius-pill); }
+
+/* ---------- POS ---------- */
+.pos-item-btn {
+  background: var(--mg-white);
+  border-color: var(--mg-line) !important;
+  box-shadow: var(--mg-shadow-1);
+  transition: transform var(--mg-fast) var(--mg-ease), box-shadow var(--mg-fast) var(--mg-ease), border-color var(--mg-fast) var(--mg-ease);
+}
+@media (hover: hover) {
+  .pos-item-btn:hover { transform: translateY(-2px); box-shadow: var(--mg-shadow-2); border-color: var(--mg-terracotta) !important; }
+}
+.pos-item-btn__meta { opacity: 1; color: var(--mg-ink-soft); }
+.pos-totals { background: var(--mg-cream); border: 1px solid var(--mg-line); border-radius: var(--mg-radius-sm); }
+.pos-tabs .btn, .pos-tabs button { border-radius: var(--mg-radius-pill); }
+
+/* ---------- Checklists and housekeeping ---------- */
+.em-check-list { gap: var(--mg-space-2); }
+.stack-list > .portal-card { border-radius: var(--mg-radius-sm); }
+
+/* ---------- iPad layouts ---------- */
+@media (min-width: 720px) and (max-width: 1023px) {
+  .portal-shell { grid-template-columns: 13.5rem minmax(0, 1fr); }
+  .portal-main { padding: var(--mg-space-5) var(--mg-space-4) var(--mg-space-7); }
+  .card-grid.cols-3, .card-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) and (orientation: landscape) {
+  .portal-shell { grid-template-columns: 15rem minmax(0, 1fr); }
+  .card-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .card-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 719px) {
+  .portal-main { padding: var(--mg-space-4) var(--mg-space-3) var(--mg-space-6); }
+  .portal-card { padding: var(--mg-space-4); }
+  #login-screen .login-card { padding: var(--mg-space-5) var(--mg-space-4) var(--mg-space-4); }
+}
+
+/* ---------- Client page ---------- */
+.client-body {
+  background:
+    radial-gradient(900px 380px at 100% -10%, rgba(184, 134, 59, 0.12), transparent 60%),
+    var(--mg-cream);
+  font-family: var(--font-body);
+  color: var(--mg-ink);
+  font-size: var(--mg-text-md);
+}
+.client-top {
+  background: linear-gradient(135deg, var(--mg-brown), #4f2d1e);
+  padding: var(--mg-space-4) var(--mg-space-5);
+  box-shadow: var(--mg-shadow-1);
+}
+.client-brand { font-family: var(--font-display); font-size: var(--mg-text-xl); }
+.client-tag { font-size: var(--mg-text-xs); }
+.client-card {
+  border-radius: var(--mg-radius);
+  border-color: var(--mg-line);
+  box-shadow: var(--mg-shadow-1);
+  padding: var(--mg-space-5);
+  animation: mg-rise var(--mg-slow) var(--mg-ease) both;
+}
+.client-card h2 { font-family: var(--font-display); font-size: var(--mg-text-xl); color: var(--mg-brown); }
+.client-table th { font-size: var(--mg-text-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--mg-ink-soft); }
+.client-balance div { background: var(--mg-cream); border: 1px solid var(--mg-line); border-radius: var(--mg-radius-sm); }
+.client-balance span { font-size: var(--mg-text-xs); color: var(--mg-ink-soft); }
+.client-balance strong { font-family: var(--font-display); font-size: var(--mg-text-xl); }
+.client-foot { font-size: var(--mg-text-xs); }
+@media (max-width: 520px) { .client-table { font-size: var(--mg-text-xs); } }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- QA polish tweaks ---------- */
+
+/* 1. Client page stays within a 390px phone. */
+.client-main, .client-card, .client-table, .client-schedule { min-width: 0; max-width: 100%; }
+.client-card, .client-table th, .client-table td { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .client-main { padding: 16px 12px 28px; }
+  .client-card { padding: 16px; }
+  .client-table th { letter-spacing: 0.02em; }
+  .client-table th, .client-table td { padding: 8px 4px; }
+}
+
+/* 2. Selected tabs are marked the same way on every screen. */
+.filter-tabs a[aria-current="page"],
+.tab-bar a[aria-current="page"],
+.module-tabs a[aria-current="page"],
+.filter-tabs button[aria-current="page"] {
+  background: var(--mg-terracotta);
+  border-color: var(--mg-terracotta);
+  color: var(--mg-white);
+}
+
+/* 4. Dashboard text links are easy to tap. */
+.portal-main a:not(.btn) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 8px;
+}
+.portal-main a.btn { min-height: 44px; }
+
+/* 5. Chart labels stay at least 12px after the SVG scales down. */
+.portal-body svg.month-chart text { font-size: 18px; }
+@media (max-width: 900px) { .portal-body svg.month-chart text { font-size: 24px; } }
+@media (max-width: 520px) { .portal-body svg.month-chart text { font-size: 32px; } }
+
+/* 7. Collapsed panels show a disclosure arrow. */
+details.portal-card > summary { gap: 8px; }
+details.portal-card > summary::before {
+  content: "";
+  width: 0.55em;
+  height: 0.55em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  flex: none;
+}
+details.portal-card[open] > summary::before { transform: rotate(45deg); }
+
+/* 3. Landscape iPad: keep POS items and Event Mode actions in view. */
+@media (orientation: landscape) and (min-width: 901px) and (max-height: 860px) {
+  .portal-top { padding-top: 6px; padding-bottom: 6px; }
+  .portal-brand img { width: 2.25rem; }
+  .portal-main { padding-top: 8px; }
+  .pos-shell .portal-head { margin-bottom: 6px; gap: 8px; }
+  .pos-shell .portal-head h1 { font-size: 1.35rem; margin: 0; }
+  .pos-shell .portal-head .kicker { margin: 0; }
+  .pos-shell .em-sync-bar,
+  .portal-main .em-sync-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+  }
+  .em-sync-bar__meta { display: none; }
+  .pos-shift-banner { padding: 8px 10px; margin-bottom: 8px; }
+  .pos-shift-banner .tiny { display: none; }
+  .page-head { margin-bottom: 8px; }
+  .page-head h1 { font-size: 1.4rem; }
+}
+
+/* 6. Finances on portrait iPad: scroll sideways and keep the date visible. */
+@media (max-width: 900px) {
+  .finance-table { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .finance-table table.data { min-width: 640px; }
+  .finance-table th:first-child,
+  .finance-table td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--mg-white);
+    z-index: 1;
+    white-space: nowrap;
+  }
+  .finance-table td:first-child { white-space: nowrap; }
+}
+
+@media (orientation: landscape) and (min-width: 901px) and (max-height: 860px) {
+  .portal-top { min-height: 0; }
+  .sample-banner, .demo-mode-bar { padding-top: 4px; padding-bottom: 4px; margin-bottom: 4px; }
+  .pos-shell .portal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 0;
+    padding: 0;
+  }
+  .pos-shell .portal-head h1 { font-size: 1.15rem; }
+  .pos-tabs { display: flex; flex-wrap: nowrap; gap: 6px; }
+  .pos-tabs .btn { min-height: 40px; padding: 4px 10px; }
+  .pos-shift-banner { padding: 6px 10px; }
+  .pos-item-btn { min-height: 64px; padding: 8px; }
+  .em-event-grid .btn, .em-event-grid button { min-height: 40px; }
+}
+@media (orientation: landscape) and (min-width: 901px) and (max-height: 860px) {
+  .em-card-actions { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
+  .em-card-actions .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+  .em-pills { margin: 6px 0; }
+  .em-event-card { padding: 10px 12px; }
+  .em-event-card h2 { margin: 2px 0; }
+  .page-head { margin-bottom: 4px; }
+  .em-sync-bar { margin-bottom: 6px; }
+}
