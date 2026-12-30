@@ -70,8 +70,16 @@
 
 /* Readable minimum sizes */
 .portal-body :is(.tiny, .kicker, .req, .chip, .nav-badge, .portal-brand__tag, .bar-chart__label, .legend, table.data th, .pos-item-btn__meta),
+.portal-body .demo-mode-bar,
+.portal-body .demo-mode-bar p,
+.portal-body .demo-toggle,
 .client-body .client-muted {
-  font-size: var(--mg-text-xs);
+  font-size: 15px;
+}
+.portal-body svg text { font-size: 15px; }
+@media (max-width: 719px) {
+  .portal-top .portal-nav-toggle,
+  .portal-top .portal-account-toggle { font-size: 15px; min-height: 44px; }
 }
 .portal-body .cal__day span.tag { font-size: 0.75rem; }
 
