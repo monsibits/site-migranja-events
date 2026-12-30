@@ -199,10 +199,11 @@ window.addEventListener("pageshow", recheck);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") recheck();
 });
-setInterval(recheck, POLL_MS);
+const pollTimer = setInterval(recheck, POLL_MS);
+if (typeof pollTimer.unref === "function") pollTimer.unref();
 
-// Start after the page modules finish, so extra sections are registered first.
-queueMicrotask(load);
+// Started by the page entry module after the extra sections are registered.
+export function startClient() { return load(); }
 
 export function clientContext() {
   return { api: API, token: () => token, unavailable: UNAVAILABLE, clear: clearDocument, el, card, money, shortDate, reload: recheck, showing: () => showingDocument };

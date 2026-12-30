@@ -1,5 +1,5 @@
 // Payment proof upload, contract signing and signed copy for the client page.
-import { setExtras, clientContext } from "./client.js";
+import { setExtras, clientContext, startClient } from "./client.js";
 
 const ctx = clientContext();
 const { el, card, money } = ctx;
@@ -254,3 +254,5 @@ setExtras((doc, data) => {
   if (doc.contract || doc.quote) nodes.push(proofCard(data));
   return nodes;
 });
+
+startClient();

@@ -40,6 +40,8 @@ function stubEl() {
     removeEventListener() {},
     append() {},
     appendChild(node) { return node; },
+    firstChild: null,
+    replaceChildren(...nodes) { this.firstChild = nodes[0] || null; },
     remove() {},
     focus() {},
     click() {},
