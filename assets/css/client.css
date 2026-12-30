@@ -18,3 +18,36 @@
 .client-terms { white-space: pre-wrap; }
 .client-foot { text-align: center; padding: 16px; color: #6d5d52; font-size: .9rem; }
 @media (max-width: 520px) { .client-balance { grid-template-columns: 1fr; } .client-table { font-size: .88rem; } }
+
+/* Payment schedule: stacked rows that stay readable on phones. */
+.client-schedule { display: grid; gap: 10px; }
+.client-schedule__item { border: 1px solid #f0e6dc; border-radius: 10px; padding: 10px 12px; background: #fffdf9; }
+.client-schedule__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-transform: capitalize; }
+.client-schedule__meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 16px; margin: 8px 0 0; }
+.client-schedule__meta dt { font-size: .85rem; color: #6d5d52; }
+.client-schedule__meta dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.client-status { font-size: .85rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: #f3ece3; color: #4a3a34; text-transform: capitalize; }
+.client-status--paid { background: #e6f1e6; color: #2f6b3a; }
+.client-status--overdue { background: #fbeeee; color: #8b1e12; }
+.client-status--partial { background: #fbf0d9; color: #8a5a12; }
+@media (max-width: 520px) { .client-schedule__meta { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; } }
+
+/* Slice 2: proof upload, signing and signed copy. */
+.client-form { display: grid; gap: 8px; margin-top: 8px; }
+.client-label { font-weight: 600; }
+.client-form input[type="text"], .client-form input[type="file"] { font: inherit; padding: 10px; border: 1px solid #d9c9b8; border-radius: 8px; min-height: 44px; box-sizing: border-box; width: 100%; }
+.client-btn { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid #6b3f2a; background: #6b3f2a; color: #fff; cursor: pointer; justify-self: start; }
+.client-btn--ghost { background: #fff; color: #6b3f2a; }
+.client-btn[disabled] { opacity: .6; cursor: default; }
+.client-canvas { width: 100%; max-width: 600px; height: auto; aspect-ratio: 600 / 220; border: 1px dashed #b99b82; border-radius: 8px; background: #fff; touch-action: none; }
+.client-consent { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
+.client-consent input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.client-status-line { min-height: 1.2em; }
+.client-proofs { padding-left: 18px; }
+.client-signature-img { max-width: 320px; width: 100%; height: auto; border-bottom: 1px solid #999; }
+.client-hash { word-break: break-all; font-size: .85rem; }
+.signed-copy { border-top: 1px solid #f0e6dc; margin-top: 12px; padding-top: 8px; }
+@media print {
+  body.client-printing .client-top, body.client-printing .client-foot, body.client-printing .client-card:not(:has(.signed-copy)), body.client-printing .client-btn { display: none !important; }
+  body.client-printing { background: #fff; }
+}

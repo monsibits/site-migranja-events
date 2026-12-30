@@ -4,6 +4,7 @@
  */
 import { api, downloadReport, escapeHtml, formatDate, formatMoney, todayISO } from "./api.js";
 import { addClientLinkButtons } from "./client-links.js";
+import { addContractReviewButtons, renderFollowUps, renderProofReview } from "./client-review.js";
 
 const esc = escapeHtml;
 
@@ -24,6 +25,10 @@ function role() {
   return (ctx.user && ctx.user.role) || "staff";
 }
 function isOwner() { return role() === "owner"; }
+function onPreviewHost() {
+  const h = window.location.hostname || "";
+  return h === "migranja-preview.pages.dev" || h.endsWith(".migranja-preview.pages.dev") || h === "localhost" || h === "127.0.0.1";
+}
 function canWrite(resource) {
   if (resource === "sales" || resource === "housekeeping") return role() === "owner" || role() === "admin";
   if (resource === "inventory") return role() === "owner" || role() === "admin";
@@ -476,6 +481,9 @@ export async function viewSales(main = ctx.main) {
     { id: "contracts", label: "Contracts" }
   ];
   if (isOwner()) tabs.push({ id: "payments", label: "Payments" });
+  const slice2 = onPreviewHost();
+  if (slice2 && (isOwner() || role() === "admin")) tabs.push({ id: "followups", label: "Follow-ups" });
+  if (slice2 && isOwner()) tabs.push({ id: "proofs", label: "Payment proofs" });
   main.innerHTML = `
     ${pageHead("Sales", "Sales and bookings", "Leads, packages, quotes, contracts and receipts.")}
     ${tabBar("sales", tabs, tab)}
@@ -489,6 +497,8 @@ export async function viewSales(main = ctx.main) {
   else if (tab === "quotes") renderQuotes(panel, data);
   else if (tab === "contracts") renderContracts(panel, data);
   else if (tab === "payments" && isOwner()) renderPayments(panel, data);
+  else if (tab === "followups" && slice2 && (isOwner() || role() === "admin")) await renderFollowUps(panel);
+  else if (tab === "proofs" && slice2 && isOwner()) await renderProofReview(panel);
   else panel.innerHTML = emptyState("Not available", "That sales tab is not available for your role.");
 }
 
@@ -839,6 +849,7 @@ function renderContracts(panel, data) {
     </table></div>` : emptyState("No contracts yet", "Accepted quotes and new bookings will appear here.")}
   `;
   addClientLinkButtons(panel, "contract", rows, role());
+  addContractReviewButtons(panel, rows, role());
   formFrom("[data-add-contract]", async (formData) => {
     if (!(await confirmRealWrite())) return;
     const body = Object.fromEntries(formData);

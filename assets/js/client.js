@@ -30,6 +30,30 @@ function showMessage(text) {
   card.append(el("h2", "Sorry, we can't open this page"), el("p", text));
 }
 
+function shortDate(value) {
+  if (!value) return "—";
+  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return String(value);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${Number(m[3])} ${months[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+}
+
+function scheduleList(rows) {
+  const list = el("div", null, "client-schedule");
+  rows.forEach((r) => {
+    const item = el("div", null, "client-schedule__item");
+    const head = el("div", null, "client-schedule__head");
+    head.append(el("strong", r.kind), el("span", r.status, `client-status client-status--${String(r.status || "").replace(/[^a-z]/gi, "")}`));
+    const meta = el("dl", null, "client-schedule__meta");
+    [["Due", shortDate(r.due_date)], ["Amount", money(r.amount)], ["Paid", money(r.paid)]].forEach(([k, v]) => {
+      meta.append(el("dt", k), el("dd", v));
+    });
+    item.append(head, meta);
+    list.append(item);
+  });
+  return list;
+}
+
 function table(headers, rows) {
   const t = el("table", null, "client-table");
   const thead = el("thead");
@@ -52,7 +76,7 @@ function card(title) {
   return c;
 }
 
-function render(doc) {
+function render(doc, data) {
   const nodes = [];
   const hello = card(`Hello, ${doc.client_name || "there"}!`);
   const bits = [doc.event_date ? `Event date: ${doc.event_date}` : "", doc.venue ? `Venue: ${doc.venue}` : ""].filter(Boolean);
@@ -86,10 +110,7 @@ function render(doc) {
 
   const s = card("Payment schedule");
   if (doc.schedule && doc.schedule.length) {
-    s.append(table(
-      [{ label: "Payment" }, { label: "Due" }, { label: "Amount", num: true }, { label: "Paid", num: true }, { label: "Status" }],
-      doc.schedule.map((r) => [r.kind, r.due_date || "—", money(r.amount), money(r.paid), r.status])
-    ));
+    s.append(scheduleList(doc.schedule));
   } else {
     s.append(el("p", "No payment schedule has been set yet.", "client-muted"));
   }
@@ -104,27 +125,85 @@ function render(doc) {
   });
   b.append(grid);
   nodes.push(b);
+  if (extras) nodes.push(...extras(doc, data || {}));
   main.replaceChildren(...nodes);
 }
 
+// Slice 2 adds payment proof upload, signing and the signed copy.
+let extras = null;
+export function setExtras(fn) { extras = fn; }
+
+let token = "";
+let showingDocument = false;
+let lastState = "";
+let checking = false;
+const POLL_MS = 60000;
+
+async function fetchDocument() {
+  const res = await fetch(`${API}/api/client/view`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+    cache: "no-store",
+    referrerPolicy: "no-referrer",
+    credentials: "omit"
+  });
+  const data = await res.json().catch(() => ({}));
+  return { res, data };
+}
+
+function clearDocument(text) {
+  showingDocument = false;
+  token = "";
+  showMessage(text);
+}
+
+// Checks the link again, so a link revoked while the page is open stops showing the documents.
+async function recheck() {
+  if (!token || !showingDocument || checking) return;
+  checking = true;
+  try {
+    const { res, data } = await fetchDocument();
+    if (res.status === 404 || res.status === 403 || (res.ok && !data.document)) {
+      clearDocument(data.message || UNAVAILABLE);
+    } else if (res.ok && data.document) {
+      const state = JSON.stringify([data.document, data.signing, data.proofs]);
+      if (state !== lastState) {
+        lastState = state;
+        render(data.document, data);
+      }
+    }
+  } catch {
+    // Keep the current view when the connection drops; the next check tries again.
+  } finally {
+    checking = false;
+  }
+}
+
 async function load() {
-  const token = takeToken();
+  token = takeToken();
   if (!token) return showMessage(UNAVAILABLE);
   try {
-    const res = await fetch(`${API}/api/client/view`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
-      cache: "no-store",
-      referrerPolicy: "no-referrer",
-      credentials: "omit"
-    });
-    const data = await res.json().catch(() => ({}));
+    const { res, data } = await fetchDocument();
     if (!res.ok || !data.document) return showMessage(data.message || UNAVAILABLE);
-    render(data.document);
+    lastState = JSON.stringify([data.document, data.signing, data.proofs]);
+    render(data.document, data);
+    showingDocument = true;
   } catch {
     showMessage("We couldn't load your documents right now. Please check your connection and try again.");
   }
 }
 
-load();
+window.addEventListener("focus", recheck);
+window.addEventListener("pageshow", recheck);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") recheck();
+});
+setInterval(recheck, POLL_MS);
+
+// Start after the page modules finish, so extra sections are registered first.
+queueMicrotask(load);
+
+export function clientContext() {
+  return { api: API, token: () => token, unavailable: UNAVAILABLE, clear: clearDocument, el, card, money, shortDate, reload: recheck, showing: () => showingDocument };
+}
