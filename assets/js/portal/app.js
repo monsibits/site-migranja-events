@@ -1,5 +1,6 @@
 import { viewDevices, viewEventMode } from "./event-mode.js";
 import { viewPos } from "./pos.js";
+import { viewOversight } from "./oversight.js";
 import { clearUserOfflineData, enableUserOfflineData, flushSyncQueue, getPendingCount, suspendUserOfflineRefresh } from "./offline-db.js";
 import { api, beginSessionCheck, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
@@ -30,6 +31,7 @@ const userMeta = document.querySelector("[data-user-meta]");
 
 const ROUTES = {
   dashboard: ["owner", "admin", "staff"],
+  oversight: ["owner"],
   "event-mode": ["owner", "admin", "staff"],
   pos: ["owner", "admin", "staff"],
   devices: ["owner"],
@@ -145,6 +147,7 @@ async function signOut({ everywhere = false } = {}) {
 function navItems(role) {
   return [
     { route: "dashboard", label: "Dashboard" },
+    { route: "oversight", label: "Oversight" },
     { route: "event-mode", label: "Event Mode" },
     { route: "pos", label: "POS" },
     { route: "events", label: "Events" },
@@ -168,6 +171,7 @@ function navItems(role) {
 
 const PAGE_TITLES = {
   dashboard: "Dashboard",
+  oversight: "Oversight",
   "event-mode": "Event Mode",
   pos: "POS",
   devices: "Devices",
@@ -747,6 +751,7 @@ async function renderRoute() {
   }
   const views = {
     dashboard: viewDashboard,
+    oversight: viewOversight,
     "event-mode": (m) => viewEventMode(m, currentUser),
     pos: (m) => viewPos(m, currentUser),
     devices: (m) => viewDevices(m, currentUser),

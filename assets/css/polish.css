@@ -631,3 +631,16 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .portal-main .card-grid:has([data-signed-copy-panel]),
   .portal-main :has(> [data-signed-copy-panel]) { min-width: 0; max-width: 100%; }
 }
+
+/* Phase 4: Owner oversight dashboard. */
+.oversight-weeks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.oversight-weeks .btn { min-height: 44px; }
+.oversight-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.oversight-kpi .stat { margin: 4px 0; }
+.oversight-kpi p, .oversight-exceptions p, .oversight-list { font-size: 15px; }
+.oversight-def { color: var(--color-text-muted); margin: 6px 0 0; }
+.oversight-heading { margin: 20px 0 8px; }
+.oversight-exceptions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin-bottom: 12px; }
+.oversight-list { list-style: none; margin: 0; padding: 0; }
+.oversight-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--color-border); }
+.oversight-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; font-size: 15px; overflow-wrap: anywhere; }
