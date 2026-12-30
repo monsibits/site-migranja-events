@@ -3,6 +3,7 @@
  * Phone-first cards and a compact header already come from portal.css / app.js.
  */
 import { api, downloadReport, escapeHtml, formatDate, formatMoney, todayISO } from "./api.js";
+import { addClientLinkButtons } from "./client-links.js";
 
 const esc = escapeHtml;
 
@@ -748,6 +749,7 @@ function renderQuotes(panel, data) {
       </tr>`).join("")}</tbody>
     </table></div>` : emptyState("No quotes yet", "Create a quote from a package to send to a client.")}
   `;
+  addClientLinkButtons(panel, "quote", rows, role());
   formFrom("[data-add-quote]", async (formData) => {
     const body = Object.fromEntries(formData);
     const chosen = packages.find((row) => row.id === body.package_id);
@@ -836,6 +838,7 @@ function renderContracts(panel, data) {
       </tr>`).join("")}</tbody>
     </table></div>` : emptyState("No contracts yet", "Accepted quotes and new bookings will appear here.")}
   `;
+  addClientLinkButtons(panel, "contract", rows, role());
   formFrom("[data-add-contract]", async (formData) => {
     if (!(await confirmRealWrite())) return;
     const body = Object.fromEntries(formData);

@@ -1,0 +1,20 @@
+:root { color-scheme: light; }
+.client-body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #fbf7f2; color: #2f241d; line-height: 1.5; }
+.client-top { display: flex; align-items: center; gap: 12px; padding: 16px 20px; background: #6b3f2a; color: #fff; }
+.client-top img { width: 56px; height: auto; background: #fff; border-radius: 8px; }
+.client-brand { margin: 0; font-size: 1.2rem; font-weight: 700; }
+.client-tag { margin: 0; font-size: .9rem; opacity: .9; }
+.client-main { max-width: 760px; margin: 0 auto; padding: 20px 16px 32px; }
+.client-card { background: #fff; border: 1px solid #eadfd3; border-radius: 12px; padding: 16px 18px; margin: 0 0 16px; }
+.client-card h2 { margin: 0 0 10px; font-size: 1.1rem; color: #6b3f2a; }
+.client-muted { color: #6d5d52; }
+.client-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.client-table th, .client-table td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #f0e6dc; vertical-align: top; }
+.client-table td.num, .client-table th.num { text-align: right; white-space: nowrap; }
+.client-balance { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.client-balance div { background: #fbf7f2; border-radius: 10px; padding: 10px; }
+.client-balance span { display: block; font-size: .8rem; color: #6d5d52; }
+.client-balance strong { font-size: 1.1rem; }
+.client-terms { white-space: pre-wrap; }
+.client-foot { text-align: center; padding: 16px; color: #6d5d52; font-size: .9rem; }
+@media (max-width: 520px) { .client-balance { grid-template-columns: 1fr; } .client-table { font-size: .88rem; } }
