@@ -110,21 +110,29 @@ export async function renderFollowUps(panel) {
     return;
   }
   const leads = data.leads || [];
+  const undated = data.no_follow_up_date || [];
   const quotes = data.quotes || [];
   const stateLabel = { expired: "Expired", expires_today: "Expires today", expiring_soon: "Expiring soon" };
+  const leadTable = (rows, empty) => rows.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Lead</th><th>Status</th><th>Event</th><th>Follow up on</th><th></th></tr></thead><tbody>
+        ${rows.map((l) => `<tr data-followup-lead="${esc(l.id)}">
+          <td>${esc(l.name || "")}</td><td>${esc(l.status || "")}</td>
+          <td>${esc([l.event_date, l.venue].filter(Boolean).join(" · ") || "—")}</td>
+          <td>${esc(l.follow_up_on || "—")}${l.follow_up_on && l.follow_up_on <= data.today ? " · Due" : l.follow_up_on ? " · Upcoming" : ""}</td>
+          <td class="row-actions"><input type="date" aria-label="Follow-up date for ${esc(l.name || "")}" value="${esc(l.follow_up_on || "")}" data-fu-date="${esc(l.id)}">
+            <button class="btn btn-ghost" type="button" data-fu-save="${esc(l.id)}">Save</button></td>
+        </tr>`).join("")}</tbody></table></div>` : `<p class="muted tiny">${esc(empty)}</p>`;
   panel.innerHTML = `
     <section class="portal-card">
       <h2>Follow-ups</h2>
-      <p class="muted tiny">Today is ${esc(data.today)} (Manila time). Leads due within 7 days and quotes expiring within 7 days or already past are listed. Nothing is sent automatically; please contact the client yourself.</p>
+      <p class="muted tiny">Today is ${esc(data.today)} (Manila time). A lead is due when its follow-up date is today or earlier. Quotes expiring within 7 days or already past are listed. Nothing is sent automatically; please contact the client yourself.</p>
+      <div data-followups-dated>
       <h3>Leads to follow up</h3>
-      ${leads.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Lead</th><th>Status</th><th>Event</th><th>Follow up on</th><th></th></tr></thead><tbody>
-        ${leads.map((l) => `<tr>
-          <td>${esc(l.name || "")}</td><td>${esc(l.status || "")}</td>
-          <td>${esc([l.event_date, l.venue].filter(Boolean).join(" · ") || "—")}</td>
-          <td>${esc(l.follow_up_on || "—")}${l.due ? " · Due" : ""}</td>
-          <td class="row-actions"><input type="date" aria-label="Follow-up date for ${esc(l.name || "")}" value="${esc(l.follow_up_on || "")}" data-fu-date="${esc(l.id)}">
-            <button class="btn btn-ghost" type="button" data-fu-save="${esc(l.id)}">Save</button></td>
-        </tr>`).join("")}</tbody></table></div>` : `<p class="muted tiny">No leads need a follow-up right now.</p>`}
+      ${leadTable(leads, "No leads need a follow-up right now.")}
+      </div>
+      <div data-followups-undated>
+      <h3>No follow-up date</h3>
+      ${leadTable(undated, "Every open lead has a follow-up date.")}
+      </div>
       <h3>Quote expiry</h3>
       ${quotes.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Quote</th><th>Client</th><th>Status</th><th>Valid until</th><th></th></tr></thead><tbody>
         ${quotes.map((q) => `<tr><td>${esc(q.number || "")}</td><td>${esc(q.client_name || "")}</td><td>${esc(q.status || "")}</td>

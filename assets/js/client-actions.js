@@ -174,6 +174,7 @@ function signCard(signing) {
         consent: true,
         consent_text: signing.consent_text,
         document_hash: signing.document_hash,
+        version_id: signing.version_id,
         signature_png: pad.png()
       });
       if (res.status === 404 || res.status === 403) return ctx.clear(data.message || ctx.unavailable);
