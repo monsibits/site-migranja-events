@@ -1,4 +1,4 @@
-const CACHE_NAME = "mg-portal-shell-v2-p7";
+const CACHE_NAME = "mg-portal-shell-v2-p8";
 const SHELL_URLS = [
   "/portal/",
   "/portal/manifest.webmanifest",
@@ -9,6 +9,7 @@ const SHELL_URLS = [
   "/assets/css/layout.css",
   "/assets/css/components.css",
   "/assets/css/portal.css",
+  "/assets/css/polish.css",
   "/assets/js/portal/api.js",
   "/assets/js/portal/app.js",
   "/assets/js/portal/modules.js",
