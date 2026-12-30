@@ -521,3 +521,41 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .page-head { margin-bottom: 4px; }
   .em-sync-bar { margin-bottom: 6px; }
 }
+
+/* ---------- Slice 2: proofs, signing, follow-ups ---------- */
+.client-form input[type="text"],
+.client-form input[type="file"],
+.client-canvas {
+  border-color: var(--mg-line);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-white);
+  font-size: 16px;
+}
+.client-btn {
+  min-height: 44px;
+  border-radius: var(--mg-radius-pill);
+  background: var(--mg-terracotta);
+  border-color: var(--mg-terracotta);
+  font-size: 16px;
+}
+.client-btn--ghost {
+  background: var(--mg-white);
+  color: var(--mg-brown);
+  border-color: var(--mg-line);
+}
+.client-label, .client-consent, .client-status-line, .client-proofs, .client-hash {
+  font-size: 15px;
+}
+.client-consent input { width: 22px; height: 22px; }
+.signed-copy { font-size: 16px; }
+.signed-copy h3 { font-family: var(--font-display); color: var(--mg-brown); }
+.client-signature-img { background: #fff; }
+[data-followups-undated] h3,
+[data-followups-dated] h3,
+[data-proof-detail] h3 { font-family: var(--font-display); }
+[data-sales-panel] input[type="date"] { min-height: 44px; font-size: 16px; }
+.proof-review-title { overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .client-form, .client-canvas, .signed-copy { max-width: 100%; }
+  .client-btn { width: 100%; justify-content: center; }
+}
