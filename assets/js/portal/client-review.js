@@ -169,7 +169,7 @@ export async function renderProofReview(panel) {
       <h2>Payment proofs from clients</h2>
       <p class="muted tiny">Uploading a proof never marks a payment as paid. Check each proof, record the payment manually in Payments, then mark the proof as reviewed.</p>
       ${proofs.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Received</th><th>Client</th><th>Document</th><th>File</th><th>Status</th><th></th></tr></thead><tbody>
-        ${proofs.map((p) => `<tr><td>${esc(day(p.created_at))}</td><td>${esc(p.client_name || "—")}</td><td>${esc(p.document_number || "—")}</td>
+        ${proofs.map((p) => `<tr><td class="cell-nowrap">${esc(day(p.created_at))}</td><td>${esc(p.client_name || "—")}</td><td class="cell-nowrap">${esc(p.document_number || "—")}</td>
           <td>${esc(p.filename || p.mime || "")}</td><td>${esc(p.status || "")}</td>
           <td class="row-actions"><button class="btn btn-ghost" type="button" data-open-proof="${esc(p.id)}">Review</button></td></tr>`).join("")}
       </tbody></table></div>` : `<p class="muted tiny">No payment proofs yet.</p>`}

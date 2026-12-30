@@ -185,8 +185,10 @@ export function openModal({ title, message, confirmLabel = "OK", cancelLabel = "
       const id = `mg-modal-input-${index}`;
       const control = field.type === "textarea"
         ? `<textarea id="${id}" name="${esc(field.name || "value")}" rows="${esc(field.rows || 3)}" ${field.required ? "required" : ""} placeholder="${esc(field.placeholder || "")}">${esc(field.value || "")}</textarea>`
+        : field.type === "select"
+        ? `<select id="${id}" name="${esc(field.name || "value")}">${(field.options || []).map((o) => `<option value="${esc(o)}" ${String(field.value || "") === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
         : `<input id="${id}" name="${esc(field.name || "value")}" type="${esc(field.type || "text")}" value="${esc(field.value || "")}" ${field.required ? "required" : ""} placeholder="${esc(field.placeholder || "")}">`;
-      return `<div class="field"><label for="${id}">${esc(field.label || "")}</label>${control}</div>`;
+      return `<div class="field"${field.hidden ? " hidden" : ""}><label for="${id}">${esc(field.label || "")}</label>${control}</div>`;
     }).join("");
     backdrop.innerHTML = `
       <div class="mg-modal" role="dialog" aria-modal="true" aria-labelledby="mg-modal-title">
@@ -199,6 +201,20 @@ export function openModal({ title, message, confirmLabel = "OK", cancelLabel = "
           <button class="btn ${danger ? "btn-danger" : "btn-solid"}" type="button" data-modal-ok>${esc(confirmLabel)}</button>
         </div>
       </div>`;
+    const syncFields = () => {
+      (fieldList || []).forEach((field, index) => {
+        if (!field.showWhen) return;
+        const source = fieldList.findIndex((f) => f.name === field.showWhen.name);
+        const el = backdrop.querySelector(`#mg-modal-input-${source}`);
+        const wrap = backdrop.querySelector(`#mg-modal-input-${index}`)?.closest(".field");
+        if (el && wrap) wrap.hidden = el.value !== field.showWhen.value;
+      });
+    };
+    if ((fieldList || []).some((f) => f.showWhen)) {
+      backdrop.addEventListener("change", syncFields);
+      backdrop.addEventListener("input", syncFields);
+      syncFields();
+    }
     const finish = (value) => {
       backdrop.remove();
       document.removeEventListener("keydown", onKey);
@@ -217,6 +233,7 @@ export function openModal({ title, message, confirmLabel = "OK", cancelLabel = "
         const field = fieldList[index];
         const el = backdrop.querySelector(`#mg-modal-input-${index}`);
         const value = el.value.trim();
+        if (el.closest(".field")?.hidden) { values[field.name || "value"] = value; continue; }
         if (field.required && value.length < (field.min || 1)) {
           showError(error, field.error || "Please fill this in.");
           el.focus();
@@ -525,7 +542,7 @@ function renderPipeline(panel, data) {
       <div class="table-wrap"><table class="data">
         <thead><tr><th>Date</th><th>Client</th><th>Total</th><th>Paid</th><th>Balance</th></tr></thead>
         <tbody>${unpaid.map((row) => `<tr>
-          <td>${esc(row.date || "")}</td>
+          <td class="cell-nowrap">${esc(row.date || "")}</td>
           <td>${esc(row.client || row.client_name || "")}${sampleChip(row)}</td>
           <td>${money(row.contract_total)}</td>
           <td>${money(row.collected ?? row.paid)}</td>
@@ -746,9 +763,9 @@ function renderQuotes(panel, data) {
     ${rows.length ? `<div class="table-wrap"><table class="data">
       <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${canWrite("sales") ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td>${esc(row.number || "")}${sampleChip(row)}</td>
+        <td class="cell-nowrap">${esc(row.number || "")}${sampleChip(row)}</td>
         <td>${esc(row.client_name || "")}</td>
-        <td>${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
+        <td class="cell-nowrap">${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
         <td>${esc(row.status || "")}</td>
         ${canWrite("sales") ? `<td>${money(row.total)}</td>` : ""}
         <td class="row-actions">
@@ -839,9 +856,9 @@ function renderContracts(panel, data) {
     ${rows.length ? `<div class="table-wrap"><table class="data">
       <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${isOwner() ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td>${esc(row.number || "")}${sampleChip(row)}</td>
+        <td class="cell-nowrap">${esc(row.number || "")}${sampleChip(row)}</td>
         <td>${esc(row.client_name || "")}</td>
-        <td>${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
+        <td class="cell-nowrap">${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
         <td>${esc(row.status || "")}</td>
         ${isOwner() ? `<td>${money(row.total)}</td>` : ""}
         <td class="row-actions">${isOwner() ? `<button class="btn btn-ghost" type="button" data-edit-contract="${esc(row.id)}">Edit</button>` : ""}<button class="btn btn-ghost" type="button" data-print-contract="${esc(row.id)}">Print</button></td>
@@ -877,11 +894,17 @@ function renderContracts(panel, data) {
           { name: "venue", label: "Venue", value: row.venue || "" },
           { name: "total", label: "Total", value: row.total ?? "", type: "number" },
           { name: "deposit_due", label: "Reservation due", value: row.deposit_due ?? "", type: "number" },
-          { name: "status", label: "Status", value: row.status || "draft" },
+          { name: "status", label: "Status", value: row.status || "draft", type: "select", options: ["draft", "sent", "signed", "cancelled"] },
+          ...(["signed", "cancelled"].includes(row.status) ? [{
+            name: "reason", label: "Reason for cancelling", type: "textarea", required: row.status === "signed",
+            error: "Give a reason for cancelling this contract.", hidden: row.status !== "cancelled",
+            showWhen: { name: "status", value: "cancelled" }
+          }] : []),
           { name: "terms", label: "Terms", value: row.terms || "", type: "textarea" }
         ]
       });
       if (!result) return;
+      if (result.status !== "cancelled" || result.status === row.status || !String(result.reason || "").trim()) delete result.reason;
       try {
         await api(`/api/contracts/${row.id}`, { method: "PATCH", body: result });
         showToast("Contract saved.");
@@ -913,11 +936,11 @@ function renderPayments(panel, data) {
     ${rows.length ? `<div class="table-wrap"><table class="data">
       <thead><tr><th>OR</th><th>Client</th><th>Kind</th><th>Amount</th><th>Date</th><th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td>${esc(row.receipt_no || row.or_number || "")}${sampleChip(row)}${row.voided_at ? ' <span class="muted">void</span>' : ""}</td>
+        <td class="cell-nowrap">${esc(row.receipt_no || row.or_number || "")}${sampleChip(row)}${row.voided_at ? ' <span class="muted">void</span>' : ""}</td>
         <td>${esc(row.client_name || "")}</td>
         <td>${esc(row.kind || "")} · ${esc(row.method || "")}</td>
         <td>${money(row.amount)}</td>
-        <td>${esc(String(row.received_at || "").slice(0, 10))}</td>
+        <td class="cell-nowrap">${esc(String(row.received_at || "").slice(0, 10))}</td>
         <td class="row-actions">
           <button class="btn btn-ghost" type="button" data-print-or="${esc(row.id)}">Print</button>
           ${!row.voided_at ? `<button class="btn btn-ghost" type="button" data-void-pay="${esc(row.id)}">Void</button>` : ""}
