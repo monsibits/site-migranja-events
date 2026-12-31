@@ -86,11 +86,29 @@ export function setDeviceName(name) {
   return clean;
 }
 
+function withoutPaymentProofs(bundle) {
+  if (!bundle || !Array.isArray(bundle.events)) return bundle;
+  const clean = (list) => (list || []).filter((a) => !a || a.entity !== "payment_proof");
+  return {
+    ...bundle,
+    events: bundle.events.map((b) => ({
+      ...b,
+      attachments: clean(b.attachments),
+      incidents: (b.incidents || []).map((i) => ({ ...i, attachments: clean(i.attachments) })),
+      checklists: (b.checklists || []).map((c) => ({
+        ...c,
+        attachments: clean(c.attachments),
+        items: (c.items || []).map((it) => ({ ...it, attachments: clean(it.attachments) }))
+      }))
+    }))
+  };
+}
+
 export async function saveOfflineBundle(userId, bundle) {
   const db = await openUserDb(userId);
   if (!db) return;
   const tx = db.transaction("bundles", "readwrite");
-  tx.objectStore("bundles").put({ key: "latest", bundle, saved_at: new Date().toISOString() });
+  tx.objectStore("bundles").put({ key: "latest", bundle: withoutPaymentProofs(bundle), saved_at: new Date().toISOString() });
   await txDone(tx);
   db.close();
 }
@@ -101,7 +119,7 @@ export async function getOfflineBundle(userId) {
   const tx = db.transaction("bundles", "readonly");
   const row = await reqPromise(tx.objectStore("bundles").get("latest"));
   db.close();
-  return row ? row.bundle : null;
+  return row ? withoutPaymentProofs(row.bundle) : null;
 }
 
 export async function savePosBundle(userId, bundle) {
@@ -224,6 +242,17 @@ async function setLastSyncAt(userId, iso) {
 
 let syncInFlight = null;
 
+// Replace a downloaded bundle with the current server copy, so events the person
+// is no longer assigned to, and any stored payment proofs, are removed.
+async function refreshStoredBundle(userId, apiFn) {
+  try {
+    const saved = await getOfflineBundle(userId);
+    if (!saved) return;
+    const fresh = await apiFn("/api/event-mode/offline-bundle");
+    if (fresh && Array.isArray(fresh.events)) await saveOfflineBundle(userId, fresh);
+  } catch {}
+}
+
 export async function flushSyncQueue(userId, apiFn) {
   if (!userId || (typeof navigator !== "undefined" && navigator.onLine === false)) {
     return { synced: 0, pending: await getPendingCount(userId), offline: true };
@@ -240,6 +269,7 @@ export async function flushSyncQueue(userId, apiFn) {
           body: { device_id, device_name, app_version: APP_VERSION, pending_count: 0 }
         });
       } catch {}
+      await refreshStoredBundle(userId, apiFn);
       return { synced: 0, pending: 0, offline: false };
     }
     const p2Ops = ops.filter((o) => o.entity === "pos_sale" || o.entity === "stock_count");
@@ -303,6 +333,7 @@ export async function flushSyncQueue(userId, apiFn) {
     }
     const syncedAt = (res && res.synced_at) || new Date().toISOString();
     await setLastSyncAt(userId, syncedAt);
+    await refreshStoredBundle(userId, apiFn);
     const pending = await getPendingCount(userId);
     const failed = (await getFailedOps(userId)).length;
     const summary = { synced: doneUuids.size - expiredNow, pending, failed, failedNow, expiredNow, results, synced_at: syncedAt, offline: false };
