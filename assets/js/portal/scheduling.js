@@ -47,6 +47,8 @@ export async function mountEventStaff(main, eventId, role) {
   if (!["owner", "admin"].includes(role) || main.querySelector("[data-event-staff]")) return;
   let data;
   try { data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`); } catch { return; }
+  // Ignore stale renders and a roster already mounted while this request was loading.
+  if (!main.querySelector("[data-save-sheet]") || main.querySelector("[data-event-staff]")) return;
   const section = document.createElement("section");
   section.className = "portal-card";
   section.setAttribute("data-event-staff", "");
