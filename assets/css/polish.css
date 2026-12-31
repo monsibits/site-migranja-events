@@ -827,7 +827,7 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .per-section table.data thead th { white-space: normal; }
 }
 @media print {
-  .per-section table.data thead th { white-space: normal; overflow-wrap: normal; word-break: keep-all; hyphens: manual; }
+  .per-section table.data thead th { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: manual; }
 }
 
 @media screen and (max-width: 1099px) {
@@ -837,5 +837,7 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   }
 }
 
-.stack-cards table.data tbody tr td > .document-number { flex: 1 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
-.stack-cards table.data tbody tr td .document-number .sample-chip { display: inline-block; max-width: 100%; white-space: nowrap; margin-left: 4px; }
+@media screen and (max-width: 1099px) {
+  .stack-cards table.data tbody tr td > .document-number { flex: 1 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+  .stack-cards table.data tbody tr td .document-number .sample-chip { display: inline-block; max-width: 100%; white-space: nowrap; margin-left: 4px; }
+}
