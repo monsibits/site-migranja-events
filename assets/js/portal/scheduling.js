@@ -43,15 +43,54 @@ function assignmentForm(staff, event, a = null) {
 }
 
 // Owner and Admin manage the roster on the event sheet. Staff never reach this screen.
-export async function mountEventStaff(main, eventId, role) {
-  if (!["owner", "admin"].includes(role) || main.querySelector("[data-event-staff]")) return;
+let rosterRequest = 0;
+function rosterRouteMatches(eventId) {
+  const hash = (window.location.hash || "").replace(/^#\/?/, "");
+  const split = hash.indexOf("?");
+  const route = split < 0 ? hash : hash.slice(0, split);
+  return route === "events" && split >= 0 && new URLSearchParams(hash.slice(split + 1)).get("sheet") === String(eventId);
+}
+
+// Remove the previous roster as soon as navigation starts, before the next event sheet loads.
+window.addEventListener("hashchange", () => {
+  const root = document.querySelector("#main");
+  if (!root) return;
+  for (const section of root.querySelectorAll("[data-event-staff]")) {
+    if (!rosterRouteMatches(section.dataset.eventStaff)) {
+      const next = section.nextElementSibling;
+      if (next?.hasAttribute("data-event-staff-report")) next.remove();
+      section.remove();
+    }
+  }
+});
+
+export async function mountEventStaff(main, eventId, role, isCurrentRoute = () => true) {
+  if (!["owner", "admin"].includes(role)) return;
+  const id = String(eventId);
+  const sheetMatches = () => main.querySelector("[data-save-sheet]")?.getAttribute("data-save-sheet") === id;
+  const current = () => isCurrentRoute() && rosterRouteMatches(id) && sheetMatches();
+  if (!current()) return;
+  const token = ++rosterRequest;
   let data;
-  try { data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`); } catch { return; }
-  // Ignore stale renders and a roster already mounted while this request was loading.
-  if (!main.querySelector("[data-save-sheet]") || main.querySelector("[data-event-staff]")) return;
+  try { data = await api(`/api/event-staff?event_id=${encodeURIComponent(id)}`); } catch { return; }
+  if (token !== rosterRequest || !current()) return;
+  const belongs = (value) => String(value?.event?.id) === id && (value.roster || []).every((a) => a.event_id == null || String(a.event_id) === id);
+  if (!belongs(data)) return;
+
+  // Replace any roster already on the sheet, including one left by another event.
+  for (const old of [...main.querySelectorAll("[data-event-staff], [data-event-staff-report]")]) old.remove();
   const section = document.createElement("section");
   section.className = "portal-card";
-  section.setAttribute("data-event-staff", "");
+  section.setAttribute("data-event-staff", id);
+  const live = () => section.isConnected && current();
+  const assignment = (assignmentId) => (data.roster || []).find((a) => a.id === assignmentId && (a.event_id == null || String(a.event_id) === id));
+  const refresh = async () => {
+    const fresh = await api(`/api/event-staff?event_id=${encodeURIComponent(id)}`);
+    if (!live() || !belongs(fresh)) return false;
+    data = fresh;
+    draw();
+    return true;
+  };
   const draw = (editing = null) => {
     section.innerHTML = `<h2>Event staff</h2>
       <p class="muted">Call times and clock-ins are in Manila time.</p>
@@ -61,39 +100,45 @@ export async function mountEventStaff(main, eventId, role) {
       </details>
       <p data-assignment-warning role="status"></p>`;
     const form = section.querySelector("[data-assignment-form]");
-    section.querySelector("[data-cancel-edit]")?.addEventListener("click", () => draw());
+    section.querySelector("[data-cancel-edit]")?.addEventListener("click", () => { if (live()) draw(); });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!live()) return;
       const err = form.querySelector("[data-form-error]");
       err.textContent = "";
       if (!navigator.onLine) { err.textContent = "Assignment changes need a connection."; return; }
       const fd = new FormData(form);
       const body = { event_id: eventId, staff_id: fd.get("staff_id"), role: fd.get("role"), date: fd.get("date"), call_time: fd.get("call_time"), end_time: fd.get("end_time") };
       try {
+        if (editing && !assignment(editing.id)) return;
         const res = editing
           ? await api(`/api/event-staff/${encodeURIComponent(editing.id)}`, { method: "PATCH", body })
           : await api("/api/event-staff", { method: "POST", body });
-        data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`);
-        draw();
-        if (res.warning) section.querySelector("[data-assignment-warning]").textContent = res.warning;
-      } catch (ex) { err.textContent = ex.message; }
+        if (await refresh() && res.warning) section.querySelector("[data-assignment-warning]").textContent = res.warning;
+      } catch (ex) { if (live()) err.textContent = ex.message; }
     });
     section.querySelectorAll("[data-edit-assignment]").forEach((btn) => btn.addEventListener("click", () => {
-      draw((data.roster || []).find((a) => a.id === btn.dataset.editAssignment));
+      if (!live()) return;
+      const a = assignment(btn.dataset.editAssignment);
+      if (a) draw(a);
     }));
     section.querySelectorAll("[data-remove-assignment]").forEach((btn) => btn.addEventListener("click", async () => {
+      if (!live()) return;
+      const a = assignment(btn.dataset.removeAssignment);
+      if (!a) return;
       if (!navigator.onLine) { section.querySelector("[data-assignment-warning]").textContent = "Assignment changes need a connection."; return; }
       if (!window.confirm("Remove this staff assignment?")) return;
+      if (!live()) return;
       try {
-        await api(`/api/event-staff/${encodeURIComponent(btn.dataset.removeAssignment)}`, { method: "DELETE" });
-        data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`);
-        draw();
-      } catch (ex) { section.querySelector("[data-assignment-warning]").textContent = ex.message; }
+        await api(`/api/event-staff/${encodeURIComponent(a.id)}`, { method: "DELETE" });
+        await refresh();
+      } catch (ex) { if (live()) section.querySelector("[data-assignment-warning]").textContent = ex.message; }
     }));
   };
   draw();
   main.querySelector("[data-legacy-staff]")?.remove();
   const reportLink = document.createElement("p");
+  reportLink.setAttribute("data-event-staff-report", id);
   reportLink.innerHTML = `<a class="oversight-link" href="#/post-event-report?event=${encodeURIComponent(eventId)}">Post-event report</a>`;
   const jobs = [...main.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Housekeeping jobs");
   if (jobs) jobs.before(section); else main.appendChild(section);

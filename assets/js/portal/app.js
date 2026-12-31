@@ -750,8 +750,16 @@ async function renderRoute() {
   const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
   if (route === "events" && params.get("sheet")) {
     renderNav();
-    await viewEventSheet(params.get("sheet"), pageMain);
-    await mountEventStaff(pageMain, params.get("sheet"), currentUser.role);
+    const sheetId = params.get("sheet");
+    const isCurrent = () => {
+      const hash = (window.location.hash || "").replace(/^#\/?/, "");
+      const [active, query = ""] = hash.split("?");
+      return gen === routeGen && active === "events" && new URLSearchParams(query).get("sheet") === sheetId;
+    };
+    await viewEventSheet(sheetId, pageMain);
+    if (!isCurrent()) return;
+    await mountEventStaff(pageMain, sheetId, currentUser.role, isCurrent);
+    if (!isCurrent()) return;
     labelTableCells();
     return;
   }

@@ -1028,7 +1028,7 @@ export async function viewEventSheet(eventId, main = ctx.main) {
       <article class="portal-card"><p class="kicker">Paid</p><p class="stat">${money(balance.collected ?? ev.deposit ?? balance.paid)}</p></article>
       <article class="portal-card"><p class="kicker">Balance</p><p class="stat">${money(balance.balance)}</p></article>
     </div>` : ""}
-    <form class="portal-form portal-card" data-save-sheet>
+    <form class="portal-form portal-card" data-save-sheet="${esc(id)}">
       <div class="field"><label for="es-headcount">Headcount</label><input id="es-headcount" name="headcount" type="number" min="0" max="2000" value="${esc(details.headcount ?? ev.pax ?? "")}"></div>
       <div class="field"><label for="es-coord">Coordinator</label><select id="es-coord" name="coordinator_id">${staffOptions(details.coordinator_id || ev.coordinator_id, true)}</select></div>
       <div class="field"><label for="es-menu">Menu</label><textarea id="es-menu" name="menu" rows="4">${esc(details.menu || "")}</textarea></div>
@@ -1082,6 +1082,8 @@ export async function viewEventSheet(eventId, main = ctx.main) {
     if (body.headcount === "") body.headcount = null;
     if (!body.coordinator_id) body.coordinator_id = null;
     await api(`/api/events/${id}/sheet`, { method: "PATCH", body });
+    const [route, query = ""] = (window.location.hash || "").replace(/^#\/?/, "").split("?");
+    if (route !== "events" || new URLSearchParams(query).get("sheet") !== String(id)) return;
     await viewEventSheet(id);
     if (onPreviewHost() && ["owner", "admin"].includes(role())) {
       const { mountEventStaff } = await import("./scheduling.js");
