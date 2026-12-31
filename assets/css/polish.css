@@ -648,3 +648,34 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
 /* Highlight the installment opened from an oversight exception. */
 [data-installment].is-highlighted > td { background: var(--color-bg-soft); box-shadow: inset 0 2px 0 var(--color-primary), inset 0 -2px 0 var(--color-primary); }
 [data-installment].is-highlighted { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+
+/* Post-event report */
+.per { font-size: 15px; color: var(--color-text); min-width: 0; overflow-wrap: anywhere; }
+.per p, .per td, .per th, .per dt, .per dd, .per li, .per a, .per button, .per label, .per input, .per select, .per textarea, .per .chip { font-size: 15px; }
+.per-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.per-actions .btn, .per button, .per select, .per textarea, .per-link { min-height: 44px; }
+.per-link { display: flex; align-items: center; padding: 8px 0; color: var(--color-primary); }
+.per-list { list-style: none; margin: 0; padding: 0; }
+.per-stack { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.per-section { min-width: 0; }
+.per-section .table-wrap { max-width: 100%; overflow-x: auto; }
+.per-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; margin: 12px 0; }
+.per-details dt { color: var(--color-text-muted); }
+.per-details dd { margin: 4px 0 0; }
+.per-note { white-space: pre-wrap; }
+.per-message:empty { display: none; }
+
+@media print {
+  body:has(.per) { background: var(--color-bg); color: var(--color-text); }
+  body:has(.per) .portal-top, body:has(.per) .portal-nav, body:has(.per) .demo-mode-bar,
+  body:has(.per) .per-actions, body:has(.per) .per-message, body:has(.per) .per-no-print { display: none !important; }
+  body:has(.per) .portal-shell { display: block; }
+  body:has(.per) .portal-main { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .per-stack { display: block; }
+  .per-section { background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); box-shadow: none; margin: 0 0 12px; padding: 12px; break-inside: auto; }
+  .per-section h2, .per-section h3 { color: var(--color-primary); break-after: avoid; }
+  .per-section .table-wrap { overflow: visible; break-inside: auto; }
+  .per-section table { display: table; width: 100%; min-width: 0; }
+  .per-section thead { display: table-header-group; }
+  .per-section tr { break-inside: avoid; }
+}

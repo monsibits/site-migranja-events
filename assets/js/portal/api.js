@@ -212,3 +212,26 @@ if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/portal/sw.js", { scope: "/portal/" }).catch(() => {});
   });
 }
+
+export async function downloadPostEventCsv(eventId) {
+  const token = getToken();
+  let response;
+  try {
+    response = await fetch(`${API_BASE}/api/post-event-report/${encodeURIComponent(eventId)}?format=csv`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store"
+    });
+  } catch { throw new Error(networkMessage()); }
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Could not download the file.");
+  }
+  const href = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = `post-event-report-${String(eventId).replace(/[^A-Za-z0-9_-]/g, "_")}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}

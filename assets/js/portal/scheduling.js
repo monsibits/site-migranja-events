@@ -90,8 +90,11 @@ export async function mountEventStaff(main, eventId, role) {
     }));
   };
   draw();
+  const reportLink = document.createElement("p");
+  reportLink.innerHTML = `<a class="oversight-link" href="#/post-event-report?event=${encodeURIComponent(eventId)}">Post-event report</a>`;
   const jobs = [...main.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Housekeeping jobs");
   if (jobs) jobs.before(section); else main.appendChild(section);
+  section.after(reportLink);
 }
 
 function myScheduleHtml(schedule, { offline, downloadedAt }) {
@@ -107,7 +110,7 @@ function myScheduleHtml(schedule, { offline, downloadedAt }) {
         <td class="cell-nowrap">${esc(day(a.date))}</td><td class="cell-nowrap">${span(a)}</td><td>${esc(a.role || "—")}</td>
         <td>${esc(a.event_title || "—")}${a.event_venue ? `<br><span class="muted">${esc(a.event_venue)}</span>` : ""}</td>
         <td>${statusChip(a)}${a.leave_warning ? `<br><span class="muted">${esc(a.leave_warning)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No assignments yet.</p>`}
-    ${teams.length ? `<h3>Team roster for my events</h3>${teams.map((t) => `<div data-team-event="${esc(t.event_id)}"><h4>${esc(t.event_title || "Event")} · ${esc(day(t.event_date))}</h4>${rosterTable(t.roster || [])}</div>`).join("")}` : ""}
+    ${teams.length ? `<h3>Team roster for my events</h3>${teams.map((t) => `<div data-team-event="${esc(t.event_id)}"><h4>${esc(t.event_title || "Event")} · ${esc(day(t.event_date))}</h4><p><a class="oversight-link" href="#/post-event-report?event=${encodeURIComponent(t.event_id)}">Post-event report</a></p>${rosterTable(t.roster || [])}</div>`).join("")}` : ""}
   </section>`;
 }
 

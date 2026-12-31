@@ -2,6 +2,7 @@ import { viewDevices, viewEventMode } from "./event-mode.js";
 import { viewPos } from "./pos.js";
 import { viewOversight } from "./oversight.js";
 import { mountEventStaff, mountMySchedule } from "./scheduling.js";
+import { viewPostEventReport } from "./post-event-report.js";
 import { clearUserOfflineData, enableUserOfflineData, flushSyncQueue, getPendingCount, suspendUserOfflineRefresh } from "./offline-db.js";
 import { api, beginSessionCheck, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
@@ -49,6 +50,7 @@ const ROUTES = {
   finances: ["owner"],
   hr: ["owner", "admin", "staff"],
   reports: ["owner", "admin"],
+  "post-event-report": ["owner", "admin", "staff"],
   users: ["owner"],
   settings: ["owner"]
 };
@@ -164,6 +166,7 @@ function navItems(role) {
     { route: "finances", label: "Finances" },
     { route: "hr", label: "HR" },
     { route: "reports", label: "Reports" },
+    { route: "post-event-report", label: "Post-event reports" },
     { route: "devices", label: "Devices" },
     { route: "users", label: "Users" },
     { route: "settings", label: "Settings" }
@@ -189,6 +192,7 @@ const PAGE_TITLES = {
   finances: "Finances",
   hr: "HR",
   reports: "Reports",
+  "post-event-report": "Post-event reports",
   users: "Users",
   settings: "Settings"
 };
@@ -770,6 +774,7 @@ async function renderRoute() {
     finances: viewFinances,
     hr: viewHr,
     reports: viewOpsReports,
+    "post-event-report": (m) => viewPostEventReport(m, currentUser, params.get("event")),
     users: viewUsers,
     settings: viewSettings
   };

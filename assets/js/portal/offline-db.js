@@ -371,3 +371,34 @@ export async function shrinkPhotoFile(file, maxSide = 1600, quality = 0.82) {
     taken_at: new Date().toISOString()
   };
 }
+
+// Downloaded operational reports. The caller removes all financial data before saving.
+export async function saveOfflineReport(userId, eventId, report) {
+  const db = await openUserDb(userId);
+  if (!db) throw new Error("This device could not save the report.");
+  const { finances, ...operational } = report;
+  const savedAt = new Date().toISOString();
+  const tx = db.transaction("bundles", "readwrite");
+  tx.objectStore("bundles").put({ key: `post-event-report:${eventId}`, report: operational, saved_at: savedAt });
+  await txDone(tx);
+  db.close();
+  return savedAt;
+}
+
+export async function getOfflineReport(userId, eventId) {
+  const db = await openUserDb(userId);
+  if (!db) return null;
+  const tx = db.transaction("bundles", "readonly");
+  const row = await reqPromise(tx.objectStore("bundles").get(`post-event-report:${eventId}`));
+  db.close();
+  return row || null;
+}
+
+export async function deleteOfflineReport(userId, eventId) {
+  const db = await openUserDb(userId);
+  if (!db) return;
+  const tx = db.transaction("bundles", "readwrite");
+  tx.objectStore("bundles").delete(`post-event-report:${eventId}`);
+  await txDone(tx);
+  db.close();
+}
