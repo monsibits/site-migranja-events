@@ -736,7 +736,7 @@ function renderQuotes(panel, data) {
     ${rows.length ? `<div class="table-wrap stack-cards"><table class="data">
       <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${canWrite("sales") ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td class="cell-nowrap"><span class="document-number"><span class="cell-nowrap">${esc(row.number || "")}</span>${sampleChip(row)}</span></td>
+        <td class="cell-nowrap"><span class="document-number"><span class="document-number-text">${esc(row.number || "")}</span>${sampleChip(row)}</span></td>
         <td>${esc(row.client_name || "")}</td>
         <td><span class="document-number"><span class="cell-nowrap">${esc(row.event_date ? formatDate(row.event_date) : "")}</span>${row.event_date && row.venue ? " · " : ""}${esc(row.venue || "")}${!row.event_date && !row.venue ? "—" : ""}</span></td>
         <td>${row.status ? statusBadge(row.status) : ""}</td>
@@ -846,7 +846,7 @@ async function renderContracts(panel, data) {
     ${rows.length ? `<div class="table-wrap stack-cards"><table class="data">
       <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${isOwner() ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td class="cell-nowrap"><span class="document-number"><span class="cell-nowrap">${esc(row.number || "")}</span>${sampleChip(row)}</span></td>
+        <td class="cell-nowrap"><span class="document-number"><span class="document-number-text">${esc(row.number || "")}</span>${sampleChip(row)}</span></td>
         <td>${esc(row.client_name || "")}</td>
         <td><span class="document-number"><span class="cell-nowrap">${esc(row.event_date ? formatDate(row.event_date) : "")}</span>${row.event_date && row.venue ? " · " : ""}${esc(row.venue || "")}${!row.event_date && !row.venue ? "—" : ""}</span></td>
         <td>${row.status ? statusBadge(row.status) : ""}</td>
