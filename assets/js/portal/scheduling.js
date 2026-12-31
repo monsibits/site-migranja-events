@@ -152,7 +152,7 @@ function myScheduleHtml(schedule, { offline, downloadedAt }) {
     <h2>My schedule</h2>
     <p class="muted" data-schedule-source>${offline ? "Showing the schedule downloaded to this device" : "Up to date"}${downloadedAt ? ` · downloaded ${esc(formatDateTime(downloadedAt))} Manila time` : ""}. All times are Manila time.</p>
     <p class="row-actions"><button class="btn btn-ghost" type="button" data-schedule-download>Download my schedule for offline</button></p>
-    ${mine.length ? `<div class="table-wrap"><table class="data" data-my-assignments>
+    ${mine.length ? `<div class="table-wrap stack-cards"><table class="data" data-my-assignments>
       <thead><tr><th>Date</th><th>Call time – end</th><th>Role</th><th>Event</th><th>Clock-in</th></tr></thead>
       <tbody>${mine.map((a) => `<tr data-assignment="${esc(a.id)}">
         <td class="cell-nowrap">${esc(day(a.date))}</td><td class="cell-nowrap">${span(a)}</td><td>${esc(a.role || "—")}</td>

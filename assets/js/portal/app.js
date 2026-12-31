@@ -1225,7 +1225,7 @@ async function viewFinances(main = pageMain) {
   const hasSample = (data.events || []).some(isSample);
   const rows = (data.events || []).map((event) => `
     <tr>
-      <td>${esc(formatDate(event.date, { month: "short" }))}</td>
+      <td class="cell-nowrap">${esc(formatDate(event.date, { month: "short" }))}</td>
       <td>${esc(event.client || "")} · ${esc(event.title || "")}${sampleMark(event, event.client)}</td>
       <td>${formatMoney(event.contract_total ?? event.fee)}</td>
       <td>${formatMoney(event.collected ?? event.deposit)}</td>
@@ -1245,7 +1245,7 @@ async function viewFinances(main = pageMain) {
       <article class="portal-card"><p class="kicker">Balance</p><p class="stat">${formatMoney(totals.balance)}</p></article>
     </div>
     ${!data.demoMode && hasSample ? `<p class="muted">Sample totals: ${formatMoney(sampleTotals.fees)} contract · ${formatMoney(sampleCollected)} collected · ${formatMoney(sampleTotals.balance)} balance. These are not included in the cards above.</p>` : ""}
-    <div class="table-wrap stack-gap finance-table">
+    <div class="table-wrap stack-gap finance-table stack-cards finance-cards">
       <table class="data">
         <thead><tr><th>Date</th><th>Event</th><th>Contract</th><th>Collected</th><th>Balance</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="5">No figures yet.</td></tr>`}</tbody>

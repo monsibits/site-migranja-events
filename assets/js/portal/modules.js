@@ -760,7 +760,7 @@ function renderQuotes(panel, data) {
         <div data-form-error></div>
         <button class="btn btn-solid" type="submit">Create quote</button>
       </form></details>` : ""}
-    ${rows.length ? `<div class="table-wrap"><table class="data">
+    ${rows.length ? `<div class="table-wrap stack-cards"><table class="data">
       <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${canWrite("sales") ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
         <td class="cell-nowrap">${esc(row.number || "")}${sampleChip(row)}</td>
@@ -870,7 +870,7 @@ async function renderContracts(panel, data) {
         <div data-form-error></div>
         <button class="btn btn-solid" type="submit">Save contract</button>
       </form></details>` : ""}
-    ${rows.length ? `<div class="table-wrap"><table class="data">
+    ${rows.length ? `<div class="table-wrap stack-cards"><table class="data">
       <thead><tr><th>Number</th><th>Client</th><th>Event</th><th>Status</th>${isOwner() ? "<th>Total</th>" : ""}<th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
         <td class="cell-nowrap">${esc(row.number || "")}${sampleChip(row)}</td>
@@ -955,6 +955,7 @@ function renderPayments(panel, data) {
         <div class="field"><label for="pay-method">Method</label><select id="pay-method" name="method">${methods.map((k) => `<option>${k}</option>`).join("")}</select></div>
         <div class="field"><label for="pay-date">Date received</label><input id="pay-date" name="received_at" type="date" value="${todayISO()}"></div>
         <div class="field"><label for="pay-event">Event</label><select id="pay-event" name="event_id"></select></div>
+        <div class="field"><label for="pay-installment">Installment</label><select id="pay-installment" name="schedule_id"><option value="">Oldest due installment</option></select></div>
         <div class="field"><label for="pay-notes">Notes</label><textarea id="pay-notes" name="notes" rows="2"></textarea></div>
         <div data-form-error></div>
         <button class="btn btn-solid" type="submit">Save payment</button>
@@ -978,11 +979,31 @@ function renderPayments(panel, data) {
     const sel = panel.querySelector("#pay-event");
     if (sel) sel.innerHTML = html;
   });
+  const installmentSel = panel.querySelector("#pay-installment");
+  const loadInstallments = async () => {
+    const eventId = panel.querySelector("#pay-event")?.value || "";
+    if (!installmentSel) return;
+    installmentSel.innerHTML = `<option value="">Oldest due installment</option>`;
+    if (!eventId) return;
+    try {
+      const data = await api(`/api/payment-schedules?event_id=${encodeURIComponent(eventId)}`);
+      for (const row of data.installments || []) {
+        if ((row.remaining_cents || 0) <= 0) continue;
+        const opt = document.createElement("option");
+        opt.value = row.id;
+        opt.textContent = `${row.kind || "Installment"} · due ${row.due_date || "no date"} · ${money((row.remaining_cents || 0) / 100)} left`;
+        installmentSel.appendChild(opt);
+      }
+    } catch {}
+  };
+  panel.querySelector("#pay-event")?.addEventListener("change", loadInstallments);
   formFrom("[data-add-payment]", async (formData) => {
     const body = Object.fromEntries(formData);
     if (!body.event_id) delete body.event_id;
+    if (!body.schedule_id) delete body.schedule_id;
     if (!(await confirmRealWrite())) return;
-    await api("/api/payments", { method: "POST", body });
+    const saved = await api("/api/payments", { method: "POST", body });
+    if (saved?.warning) await openModal({ title: "Payment saved", message: saved.warning, confirmLabel: "OK", cancelLabel: "Close" });
     await viewSales();
   }, panel);
   panel.querySelectorAll("[data-print-or]").forEach((btn) => {
@@ -1050,7 +1071,7 @@ export async function viewEventSheet(eventId, main = ctx.main) {
     </div>
     ${Array.isArray(data.payment_schedule) ? `<section data-payment-schedule>
       <h2>Payment schedule</h2>
-      ${data.payment_schedule.length ? `<div class="table-wrap"><table class="data">
+      ${data.payment_schedule.length ? `<div class="table-wrap stack-cards"><table class="data">
         <thead><tr><th>Type</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Remaining</th><th>Contract</th></tr></thead>
         <tbody>${data.payment_schedule.map((row) => `<tr id="installment-${esc(row.id)}" data-installment="${esc(row.id)}" tabindex="-1">
           <td>${esc(friendlyStatus(row.kind))}</td>

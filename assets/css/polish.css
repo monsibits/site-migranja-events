@@ -737,3 +737,56 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .roster-wrap { overflow: visible; }
   .roster-wrap table[data-event-roster] { width: 100%; }
 }
+
+/* Stacked cards for Contracts, Quotes, event payment schedules and My schedule on phones and iPads. */
+@media screen and (max-width: 1099px) {
+  .table-wrap.stack-cards { width: 100%; max-width: 100%; overflow: visible; border: 0; background: transparent; }
+  .stack-cards table.data,
+  .stack-cards table.data tbody { display: block; width: 100%; min-width: 0; }
+  .stack-cards table.data thead { display: none; }
+  .stack-cards table.data tbody tr {
+    display: block; width: 100%; box-sizing: border-box;
+    background: var(--color-bg); border: 1px solid var(--color-border);
+    border-radius: var(--radius); margin: 0 0 12px; padding: 12px 16px;
+  }
+  .stack-cards table.data tbody tr td {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; width: 100%; min-width: 0; box-sizing: border-box;
+    padding: 6px 0; border: 0; text-align: right;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .stack-cards table.data tbody tr td::before {
+    content: attr(data-label); font-size: 15px; font-weight: 700;
+    color: var(--color-text-muted); text-align: left; flex: 0 0 7rem;
+  }
+  .stack-cards table.data tbody tr td.row-actions {
+    display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; text-align: left;
+  }
+  .stack-cards table.data td.cell-nowrap,
+  .stack-cards table.data .cell-nowrap { white-space: nowrap; overflow-wrap: normal; }
+}
+[data-payment-schedule] { margin-top: 16px; }
+
+/* Finances: cards on phones and landscape iPads, with dates on one line. */
+@media screen and (max-width: 480px), screen and (min-width: 960px) and (max-width: 1099px) {
+  .finance-cards.table-wrap { overflow: visible; border: 0; background: transparent; }
+  .finance-cards table.data,
+  .finance-cards table.data tbody { display: block; width: 100%; min-width: 0; }
+  .finance-cards table.data thead { display: none; }
+  .finance-cards table.data tbody tr {
+    display: block; width: 100%; box-sizing: border-box;
+    background: var(--color-bg); border: 1px solid var(--color-border);
+    border-radius: var(--radius); margin: 0 0 12px; padding: 12px 16px;
+  }
+  .finance-cards table.data tbody tr td {
+    display: flex; justify-content: space-between; gap: 12px; width: 100%;
+    min-width: 0; box-sizing: border-box; padding: 6px 0; border: 0; text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .finance-cards table.data tbody tr td::before {
+    content: attr(data-label); font-size: 15px; font-weight: 700;
+    color: var(--color-text-muted); text-align: left; flex: 0 0 7rem;
+  }
+  .finance-cards table.data td.cell-nowrap { white-space: nowrap; overflow-wrap: normal; }
+}
+.finance-table td.cell-nowrap { white-space: nowrap; }
