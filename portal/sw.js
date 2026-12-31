@@ -1,4 +1,4 @@
-const CACHE_NAME = "mg-portal-shell-v2-p18";
+const CACHE_NAME = "mg-portal-shell-v2-p19";
 const SHELL_URLS = [
   "/portal/",
   "/portal/manifest.webmanifest",

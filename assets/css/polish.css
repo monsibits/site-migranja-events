@@ -666,7 +666,8 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
 .per-message:empty { display: none; }
 
 @media print {
-  body:has(.per) { background: var(--color-bg); color: var(--color-text); }
+  body:has(.per) { background: var(--color-bg); color: var(--color-text); margin: 0; padding: 0; min-height: 0; }
+  html:has(body .per) { margin: 0; padding: 0; min-height: 0; }
   body:has(.per) .portal-top, body:has(.per) .portal-nav, body:has(.per) .demo-mode-bar,
   body:has(.per) .per-actions, body:has(.per) .per-message, body:has(.per) .per-no-print { display: none !important; }
   body:has(.per) .portal-shell { display: block; }
@@ -682,6 +683,11 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .per-section table.data tr { display: table-row; break-inside: avoid; page-break-inside: avoid; border: 0; box-shadow: none; margin: 0; padding: 0; }
   .per-section table.data th, .per-section table.data td { display: table-cell; width: auto; padding: 6px; text-align: left; vertical-align: top; white-space: normal; }
   .per-section table.data td::before { content: none !important; display: none !important; }
+  [data-report-section="event"] .per-details > div { min-width: 0; }
+  [data-report-section="event"] .per-details > div:first-child { grid-column: span 2; }
+  .per-stack > .per-section:last-child { margin-bottom: 0; break-after: auto; page-break-after: auto; }
+  .per, .per-stack { margin-bottom: 0; padding-bottom: 0; }
+  body:has(.per) .portal-main { margin-bottom: 0; padding-bottom: 0; min-height: 0; }
   .per-section .per-nowrap, .per-section time { display: inline; white-space: nowrap; overflow-wrap: normal; word-break: normal; }
 }
 

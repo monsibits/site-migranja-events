@@ -93,7 +93,7 @@ export async function viewPostEventReport(main, user, eventId) {
     <div class="per-stack">
       ${section("Event", "", `<div data-report-status-wrap>${statusHtml(report, pending)}</div>
         <dl class="per-details">
-          <div><dt>Date</dt><dd><span class="per-nowrap">${esc(formatDate(e.date, { weekday: "long", month: "long" }))}</span></dd></div>
+          <div><dt>Date</dt><dd><span class="per-nowrap">${esc(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${String(e.date).slice(0, 10)}T12:00:00Z`)))}</span></dd></div>
           <div><dt>Client</dt><dd>${esc(e.client || "—")}</dd></div>
           <div><dt>Venue</dt><dd>${esc(e.venue || "—")}</dd></div>
           <div><dt>Type</dt><dd>${esc(e.type || "—")}</dd></div>
