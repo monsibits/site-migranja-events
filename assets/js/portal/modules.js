@@ -432,7 +432,7 @@ export async function viewOpsDashboard({ clockHtml = "", main = ctx.main } = {})
   main.innerHTML = `
     ${pageHead("Welcome back", ctx.user?.name || "Dashboard")}
     ${clockHtml}
-    <div class="card-grid cols-3 stack-gap">${ownerCards}${sharedCards}</div>
+    <div class="card-grid cols-3 stack-gap dashboard-kpis">${ownerCards}${sharedCards}</div>
     ${isOwner() && chartRows.length ? svgChart(chartRows, [
       { key: "revenue", label: "Revenue", color: "#6b3f2a" },
       { key: "expenses", label: "Expenses", color: "#c4894a" }
@@ -1015,7 +1015,7 @@ export async function viewEventSheet(eventId, main = ctx.main) {
   const balance = data.balance;
   const people = ctx.users || [];
   main.innerHTML = `
-    ${pageHead("Event sheet", ev.client || ev.title || "Event", `${formatDate(ev.date, { weekday: "long", month: "long" })} · ${esc(ev.venue || "")} · ${esc(ev.status || "")}${sampleChip(ev)}`)}
+    ${pageHead("Event sheet", ev.title || ev.client || "Event", `${ev.client && ev.client !== ev.title ? `Client: ${esc(ev.client)}<br>` : ""}${formatDate(ev.date, { weekday: "long", month: "long" })} · ${esc(ev.venue || "")} · ${ev.status ? statusBadge(ev.status) : ""}${sampleChip(ev)}`)}
     <p><a href="#/events">Back to events</a></p>
     ${balance ? `<div class="card-grid cols-3">
       <article class="portal-card"><p class="kicker">Contract total</p><p class="stat">${money(balance.contract_total)}</p></article>

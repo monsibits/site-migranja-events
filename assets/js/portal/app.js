@@ -344,13 +344,17 @@ async function refreshDemoBar() {
     bar.hidden = false;
     bar.classList.toggle("is-on", on);
     const copy = on
+      ? "SAMPLE records included in figures."
+      : "Real records only in figures.";
+    const details = on
       ? "Figures include SAMPLE records. Lists and downloads mark those rows SAMPLE."
       : "Figures show real records only. SAMPLE rows stay in lists with a separate note.";
+    bar.title = details;
+    const text = `<p><strong>Demo mode</strong> is ${on ? "on" : "off"}. <span class="demo-copy--short">${copy}</span><span class="demo-copy--full">${details}</span></p>`;
     if (currentUser.role === "owner") {
-      bar.innerHTML = `<p><strong>Demo mode</strong> is ${on ? "on" : "off"}. ${copy}</p>
-        <label class="demo-toggle"><input type="checkbox" data-demo-toggle ${on ? "checked" : ""}> Include sample figures</label>`;
+      bar.innerHTML = text + `<label class="demo-toggle"><input type="checkbox" data-demo-toggle ${on ? "checked" : ""}><span class="demo-copy--short">Include samples</span><span class="demo-copy--full">Include sample figures</span></label>`;
     } else {
-      bar.innerHTML = `<p><strong>Demo mode</strong> is ${on ? "on" : "off"}. ${copy}</p>`;
+      bar.innerHTML = text;
     }
   } catch {
     bar.hidden = true;
