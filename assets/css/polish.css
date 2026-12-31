@@ -679,3 +679,13 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .per-section thead { display: table-header-group; }
   .per-section tr { break-inside: avoid; }
 }
+
+/* Event staff assignment disclosure */
+[data-event-staff] > details > summary, [data-event-staff] [data-assignment-details] > summary {
+  min-height: 44px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  box-sizing: border-box;
+  font-size: 15px;
+  cursor: pointer;
+}
