@@ -61,7 +61,7 @@
 .client-form input.client-file { padding: 10px; border: 1px dashed #b99b82; background: #fffdf9; color: #4a3a34; cursor: pointer; }
 .client-form input.client-file::file-selector-button { font: inherit; font-weight: 600; min-height: 36px; margin-right: 10px; padding: 5px 12px; border: 1px solid #6b3f2a; border-radius: 6px; background: #f4e9df; color: #6b3f2a; cursor: pointer; }
 .client-form input.client-file:focus-visible { outline: 3px solid #6b3f2a; outline-offset: 2px; }
-.client-technical { margin-top: 12px; font-size: .85rem; color: #6d5d52; }
+.client-technical { margin-top: 12px; font-size: 1rem; color: #6d5d52; }
 .client-technical summary, .client-quote-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .client-quote-details summary { font-weight: 600; color: #6b3f2a; }
-.client-technical .client-hash { font-size: .8rem; overflow-wrap: anywhere; }
+.client-technical .client-hash { font-size: 1rem; overflow-wrap: anywhere; }
