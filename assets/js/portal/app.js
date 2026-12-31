@@ -1,6 +1,7 @@
 import { viewDevices, viewEventMode } from "./event-mode.js";
 import { viewPos } from "./pos.js";
 import { viewOversight } from "./oversight.js";
+import { mountEventStaff, mountMySchedule } from "./scheduling.js";
 import { clearUserOfflineData, enableUserOfflineData, flushSyncQueue, getPendingCount, suspendUserOfflineRefresh } from "./offline-db.js";
 import { api, beginSessionCheck, clearToken, downloadReport, escapeHtml, formatDate, formatDateTime, formatMoney, getToken, isValidContact, setToken, todayISO, TURNSTILE_SITE_KEY } from "./api.js";
 import {
@@ -746,6 +747,7 @@ async function renderRoute() {
   if (route === "events" && params.get("sheet")) {
     renderNav();
     await viewEventSheet(params.get("sheet"), pageMain);
+    await mountEventStaff(pageMain, params.get("sheet"), currentUser.role);
     labelTableCells();
     return;
   }
@@ -757,7 +759,7 @@ async function renderRoute() {
     devices: (m) => viewDevices(m, currentUser),
     events: viewEvents,
     requests: viewRequests,
-    schedule: viewSchedule,
+    schedule: viewScheduleWithMine,
     tasks: viewTasks,
     attendance: viewAttendance,
     announcements: viewAnnouncements,
@@ -1022,6 +1024,11 @@ async function viewRequests(main = pageMain) {
     <p class="muted">Approve to mark the date as booked and create an event. Decline frees the date again. Pending requests no longer lock the public calendar by themselves.</p>
     <div class="stack-list">${cards}</div>
   `;
+}
+
+async function viewScheduleWithMine(main = pageMain) {
+  try { await viewSchedule(main); } catch (err) { if (navigator.onLine) throw err; main.innerHTML = ""; }
+  await mountMySchedule(main, currentUser);
 }
 
 async function viewSchedule(main = pageMain) {

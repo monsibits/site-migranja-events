@@ -1,0 +1,148 @@
+// Phase 4 slice 2: staff scheduling by event, and the staff "My schedule" view.
+// Times are Asia/Manila. Assignments are saved only while connected.
+import { api, escapeHtml, formatDate, formatDateTime } from "./api.js";
+import { getOfflineBundle, saveOfflineBundle } from "./offline-db.js";
+
+const esc = escapeHtml;
+const day = (d) => (d ? formatDate(d, { weekday: "short", month: "short" }) : "—");
+const span = (a) => `${esc(a.call_time)}–${esc(a.end_time)}${a.ends_next_day ? " (next day)" : ""}`;
+
+function statusChip(a) {
+  const s = a.attendance || {};
+  const cls = { on_time: "done", late: "open", not_clocked_in: "open", upcoming: "" }[s.status] || "";
+  const clock = s.clock_in ? ` · clocked in ${esc(s.clock_in)}` : "";
+  return `<span class="chip ${cls ? `chip-${cls}` : ""}" data-clock-status="${esc(s.status || "")}">${esc(s.label || "")}</span>${clock}`;
+}
+
+function rosterTable(roster, { showStaff = true, actions = false } = {}) {
+  if (!roster.length) return `<p class="muted">No staff assigned yet.</p>`;
+  return `<div class="table-wrap"><table class="data" data-event-roster>
+    <thead><tr>${showStaff ? "<th>Staff</th>" : ""}<th>Role</th><th>Date</th><th>Call time – end</th><th>Clock-in</th>${actions ? "<th></th>" : ""}</tr></thead>
+    <tbody>${roster.map((a) => `<tr data-assignment="${esc(a.id)}">
+      ${showStaff ? `<td>${esc(a.staff_name)}</td>` : ""}
+      <td>${esc(a.role || "—")}</td>
+      <td class="cell-nowrap">${esc(day(a.date))}</td>
+      <td class="cell-nowrap">${span(a)}</td>
+      <td>${statusChip(a)}${a.leave_warning ? `<br><span class="muted" data-leave-warning>${esc(a.leave_warning)}</span>` : ""}</td>
+      ${actions ? `<td class="row-actions"><button class="btn btn-ghost" type="button" data-edit-assignment="${esc(a.id)}">Edit</button><button class="btn btn-ghost" type="button" data-remove-assignment="${esc(a.id)}">Remove</button></td>` : ""}
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
+function assignmentForm(staff, event, a = null) {
+  const v = a || {};
+  return `<form class="portal-form stack-gap" data-assignment-form data-assignment-id="${esc(v.id || "")}">
+    <div class="field"><label for="as-staff">Staff member</label><select id="as-staff" name="staff_id" required>${staff.map((s) => `<option value="${esc(s.id)}" ${s.id === v.staff_id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
+    <div class="field"><label for="as-role">Role</label><input id="as-role" name="role" maxlength="80" value="${esc(v.role || "")}" placeholder="Coordinator"></div>
+    <div class="field"><label for="as-date">Date</label><input id="as-date" name="date" type="date" value="${esc(v.date || event.date || "")}" required></div>
+    <div class="field"><label for="as-call">Call time</label><input id="as-call" name="call_time" type="time" value="${esc(v.call_time || "")}" required></div>
+    <div class="field"><label for="as-end">End time</label><input id="as-end" name="end_time" type="time" value="${esc(v.end_time || "")}" required></div>
+    <p class="muted">Times are Manila time. If the end time is earlier than the call time, the shift ends the next day.</p>
+    <div data-form-error role="alert"></div>
+    <p class="row-actions"><button class="btn btn-solid" type="submit">${a ? "Save changes" : "Assign staff"}</button>${a ? `<button class="btn btn-ghost" type="button" data-cancel-edit>Cancel</button>` : ""}</p>
+  </form>`;
+}
+
+// Owner and Admin manage the roster on the event sheet. Staff never reach this screen.
+export async function mountEventStaff(main, eventId, role) {
+  if (!["owner", "admin"].includes(role) || main.querySelector("[data-event-staff]")) return;
+  let data;
+  try { data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`); } catch { return; }
+  const section = document.createElement("section");
+  section.className = "portal-card";
+  section.setAttribute("data-event-staff", "");
+  const draw = (editing = null) => {
+    section.innerHTML = `<h2>Event staff</h2>
+      <p class="muted">Call times and clock-ins are in Manila time.</p>
+      ${rosterTable(data.roster || [], { actions: true })}
+      <details ${editing ? "open" : ""} data-assignment-details><summary>${editing ? "Edit assignment" : "Assign staff"}</summary>
+        ${assignmentForm(data.staff || [], data.event || {}, editing)}
+      </details>
+      <p data-assignment-warning role="status"></p>`;
+    const form = section.querySelector("[data-assignment-form]");
+    section.querySelector("[data-cancel-edit]")?.addEventListener("click", () => draw());
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = form.querySelector("[data-form-error]");
+      err.textContent = "";
+      if (!navigator.onLine) { err.textContent = "Assignment changes need a connection."; return; }
+      const fd = new FormData(form);
+      const body = { event_id: eventId, staff_id: fd.get("staff_id"), role: fd.get("role"), date: fd.get("date"), call_time: fd.get("call_time"), end_time: fd.get("end_time") };
+      try {
+        const res = editing
+          ? await api(`/api/event-staff/${encodeURIComponent(editing.id)}`, { method: "PATCH", body })
+          : await api("/api/event-staff", { method: "POST", body });
+        data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`);
+        draw();
+        if (res.warning) section.querySelector("[data-assignment-warning]").textContent = res.warning;
+      } catch (ex) { err.textContent = ex.message; }
+    });
+    section.querySelectorAll("[data-edit-assignment]").forEach((btn) => btn.addEventListener("click", () => {
+      draw((data.roster || []).find((a) => a.id === btn.dataset.editAssignment));
+    }));
+    section.querySelectorAll("[data-remove-assignment]").forEach((btn) => btn.addEventListener("click", async () => {
+      if (!navigator.onLine) { section.querySelector("[data-assignment-warning]").textContent = "Assignment changes need a connection."; return; }
+      if (!window.confirm("Remove this staff assignment?")) return;
+      try {
+        await api(`/api/event-staff/${encodeURIComponent(btn.dataset.removeAssignment)}`, { method: "DELETE" });
+        data = await api(`/api/event-staff?event_id=${encodeURIComponent(eventId)}`);
+        draw();
+      } catch (ex) { section.querySelector("[data-assignment-warning]").textContent = ex.message; }
+    }));
+  };
+  draw();
+  const jobs = [...main.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Housekeeping jobs");
+  if (jobs) jobs.before(section); else main.appendChild(section);
+}
+
+function myScheduleHtml(schedule, { offline, downloadedAt }) {
+  const mine = schedule.assignments || [];
+  const teams = schedule.teams || [];
+  return `<section class="portal-card" data-my-schedule>
+    <h2>My schedule</h2>
+    <p class="muted" data-schedule-source>${offline ? "Showing the schedule downloaded to this device" : "Up to date"}${downloadedAt ? ` · downloaded ${esc(formatDateTime(downloadedAt))} Manila time` : ""}. All times are Manila time.</p>
+    <p class="row-actions"><button class="btn btn-ghost" type="button" data-schedule-download>Download my schedule for offline</button></p>
+    ${mine.length ? `<div class="table-wrap"><table class="data" data-my-assignments>
+      <thead><tr><th>Date</th><th>Call time – end</th><th>Role</th><th>Event</th><th>Clock-in</th></tr></thead>
+      <tbody>${mine.map((a) => `<tr data-assignment="${esc(a.id)}">
+        <td class="cell-nowrap">${esc(day(a.date))}</td><td class="cell-nowrap">${span(a)}</td><td>${esc(a.role || "—")}</td>
+        <td>${esc(a.event_title || "—")}${a.event_venue ? `<br><span class="muted">${esc(a.event_venue)}</span>` : ""}</td>
+        <td>${statusChip(a)}${a.leave_warning ? `<br><span class="muted">${esc(a.leave_warning)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">No assignments yet.</p>`}
+    ${teams.length ? `<h3>Team roster for my events</h3>${teams.map((t) => `<div data-team-event="${esc(t.event_id)}"><h4>${esc(t.event_title || "Event")} · ${esc(day(t.event_date))}</h4>${rosterTable(t.roster || [])}</div>`).join("")}` : ""}
+  </section>`;
+}
+
+export async function mountMySchedule(main, user) {
+  if (main.querySelector("[data-my-schedule]")) return;
+  let schedule = null, offline = false, downloadedAt = null;
+  try {
+    schedule = await api("/api/my-schedule");
+    const saved = await getOfflineBundle(user.id).catch(() => null);
+    downloadedAt = saved?.staff_schedule?.downloaded_at || null;
+  } catch {
+    const saved = await getOfflineBundle(user.id).catch(() => null);
+    if (saved?.staff_schedule) { schedule = saved.staff_schedule; downloadedAt = saved.staff_schedule.downloaded_at || saved.downloaded_at; offline = true; }
+  }
+  const holder = document.createElement("div");
+  if (!schedule) {
+    holder.innerHTML = `<section class="portal-card" data-my-schedule><h2>My schedule</h2><p class="muted">You are offline and no schedule is downloaded on this device yet.</p></section>`;
+  } else {
+    holder.innerHTML = myScheduleHtml(schedule, { offline, downloadedAt });
+  }
+  main.prepend(holder.firstElementChild);
+  main.querySelector("[data-schedule-download]")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const bundle = await api("/api/event-mode/offline-bundle");
+      await saveOfflineBundle(user.id, bundle);
+      await mountMyScheduleRefresh(main, user);
+    } catch (ex) {
+      main.querySelector("[data-schedule-source]").textContent = `Download failed: ${ex.message}`;
+    } finally { btn.disabled = false; }
+  });
+}
+
+async function mountMyScheduleRefresh(main, user) {
+  main.querySelector("[data-my-schedule]")?.remove();
+  await mountMySchedule(main, user);
+}
