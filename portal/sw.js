@@ -1,4 +1,5 @@
 const CACHE_NAME = "mg-portal-shell-v2-p23";
+// Install revision: mobile sales cards.
 const SHELL_URLS = [
   "/portal/",
   "/portal/manifest.webmanifest",
