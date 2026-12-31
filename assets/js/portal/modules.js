@@ -512,7 +512,7 @@ export async function viewSales(main = ctx.main) {
   else if (tab === "leads") renderLeads(panel, data);
   else if (tab === "packages") renderPackages(panel, data);
   else if (tab === "quotes") renderQuotes(panel, data);
-  else if (tab === "contracts") renderContracts(panel, data);
+  else if (tab === "contracts") await renderContracts(panel, data);
   else if (tab === "payments" && isOwner()) renderPayments(panel, data);
   else if (tab === "followups" && slice2 && (isOwner() || role() === "admin")) await renderFollowUps(panel);
   else if (tab === "proofs" && slice2 && isOwner()) await renderProofReview(panel);
@@ -837,12 +837,26 @@ function renderQuotes(panel, data) {
   });
 }
 
-function renderContracts(panel, data) {
+async function renderContracts(panel, data) {
   const selectedContract = params().get("contract");
   const rows = (data.contracts.contracts || []).filter((row) => !selectedContract || row.id === selectedContract);
+  const wantedInstallment = selectedContract ? params().get("payment") : null;
+  let contractSchedule = [];
+  if (wantedInstallment && rows.length && isOwner()) {
+    try { contractSchedule = (await api(`/api/payment-schedules?contract_id=${encodeURIComponent(selectedContract)}`)).installments || []; } catch { contractSchedule = []; }
+  }
   const quotes = data.quotes.quotes || [];
   panel.innerHTML = `
     ${selectedContract ? `<p><a class="oversight-link" href="#/sales?tab=contracts">Show all contracts</a></p>` : ""}
+    ${wantedInstallment && isOwner() ? `<section class="portal-card" data-payment-schedule>
+      <h2>Payment schedule</h2>
+      ${contractSchedule.length ? `<div class="table-wrap"><table class="data">
+        <thead><tr><th>Type</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Remaining</th></tr></thead>
+        <tbody>${contractSchedule.map((row) => `<tr data-installment="${esc(row.id)}" tabindex="-1">
+          <td>${esc(friendlyStatus(row.kind))}</td><td class="cell-nowrap">${esc(row.due_date || "—")}</td>
+          <td>${money((row.amount_cents || 0) / 100)}</td><td>${money((row.paid_cents || 0) / 100)}</td><td>${money((row.remaining_cents || 0) / 100)}</td>
+        </tr>`).join("")}</tbody></table></div>` : `<p class="muted">No payment schedule for this contract.</p>`}
+    </section>` : ""}
     ${selectedContract && !rows.length ? emptyState("Contract not found", "This contract is not available.") : ""}
     ${!selectedContract && isOwner() ? `<details class="portal-card"><summary>New contract</summary>
       <form class="portal-form" data-add-contract>
@@ -868,6 +882,15 @@ function renderContracts(panel, data) {
       </tr>`).join("")}</tbody>
     </table></div>` : emptyState("No contracts yet", "Accepted quotes and new bookings will appear here.")}
   `;
+  if (wantedInstallment) {
+    const target = [...panel.querySelectorAll("[data-installment]")].find((row) => row.dataset.installment === wantedInstallment);
+    if (target) {
+      target.classList.add("is-highlighted");
+      target.setAttribute("aria-current", "true");
+      target.scrollIntoView({ block: "center" });
+      target.focus({ preventScroll: true });
+    }
+  }
   addClientLinkButtons(panel, "contract", rows, role());
   addContractReviewButtons(panel, rows, role());
   formFrom("[data-add-contract]", async (formData) => {
@@ -1025,11 +1048,35 @@ export async function viewEventSheet(eventId, main = ctx.main) {
         ${allocations.length ? `<ul class="stack-list">${allocations.map((row) => `<li class="portal-card"><strong>${esc(row.item_name || "Item")}</strong><p class="muted">${esc(row.qty)} ${esc(row.unit || "")}</p></li>`).join("")}</ul>` : `<p class="muted">No inventory reserved. Assign items in <a href="#/inventory?tab=events">Inventory</a>.</p>`}
       </section>
     </div>
+    ${Array.isArray(data.payment_schedule) ? `<section data-payment-schedule>
+      <h2>Payment schedule</h2>
+      ${data.payment_schedule.length ? `<div class="table-wrap"><table class="data">
+        <thead><tr><th>Type</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Remaining</th><th>Contract</th></tr></thead>
+        <tbody>${data.payment_schedule.map((row) => `<tr id="installment-${esc(row.id)}" data-installment="${esc(row.id)}" tabindex="-1">
+          <td>${esc(friendlyStatus(row.kind))}</td>
+          <td class="cell-nowrap">${esc(row.due_date || "—")}</td>
+          <td>${money((row.amount_cents || 0) / 100)}</td>
+          <td>${money((row.paid_cents || 0) / 100)}</td>
+          <td>${money((row.remaining_cents || 0) / 100)}</td>
+          <td class="cell-nowrap">${esc(row.contract_number || "—")}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>` : `<p class="muted">No payment schedule for this event.</p>`}
+    </section>` : ""}
     <section>
       <h2>Housekeeping jobs</h2>
       ${jobs.length ? `<ul class="stack-list">${jobs.map((job) => `<li class="portal-card"><strong>${esc(job.title)}</strong><p class="muted">${esc(friendlyStatus(job.kind))} · ${esc(friendlyStatus(job.status))} · ${esc(job.assigned_name || "Unassigned")}</p></li>`).join("")}</ul>` : `<p class="muted">No cleaning jobs yet. Create them in <a href="#/housekeeping">Housekeeping</a>.</p>`}
     </section>
   `;
+  const wantedInstallment = params().get("payment");
+  if (wantedInstallment) {
+    const target = [...main.querySelectorAll("[data-installment]")].find((row) => row.dataset.installment === wantedInstallment);
+    if (target) {
+      target.classList.add("is-highlighted");
+      target.setAttribute("aria-current", "true");
+      target.scrollIntoView({ block: "center" });
+      target.focus({ preventScroll: true });
+    }
+  }
   formFrom("[data-save-sheet]", async (formData) => {
     const body = Object.fromEntries(formData);
     if (body.headcount === "") body.headcount = null;
@@ -1370,7 +1417,7 @@ function renderPOs(panel, ordersData, suppliersData, itemsData) {
 
 function renderStock(panel, stockData, itemsData) {
   const rows = stockData.stock || itemsData.items || [];
-  const low = stockData.low || rows.filter((row) => Number(row.qty_on_hand || 0) <= Number(row.reorder_level || 0));
+  const low = stockData.low || rows.filter((row) => Number(row.reorder_level || 0) > 0 && Number(row.qty_on_hand || 0) <= Number(row.reorder_level || 0));
   const canMove = role() === "owner" || role() === "admin" || role() === "staff";
   const kinds = role() === "staff" ? ["issue", "return"] : ["receive", "issue", "return", "adjust", "damage", "loss"];
   panel.innerHTML = `
@@ -1387,7 +1434,7 @@ function renderStock(panel, stockData, itemsData) {
       </form></details>` : ""}
     ${rows.length ? `<div class="table-wrap"><table class="data">
       <thead><tr><th>Item</th><th>Category</th><th>On hand</th><th>Reorder at</th>${isOwner() ? "<th>Unit cost</th>" : ""}</tr></thead>
-      <tbody>${rows.map((row) => `<tr class="${Number(row.qty_on_hand || 0) <= Number(row.reorder_level || 0) ? "is-low" : ""}">
+      <tbody>${rows.map((row) => `<tr class="${Number(row.reorder_level || 0) > 0 && Number(row.qty_on_hand || 0) <= Number(row.reorder_level || 0) ? "is-low" : ""}">
         <td>${esc(row.name)}${sampleChip(row)}</td>
         <td>${esc(row.category || "—")}</td>
         <td>${esc(row.qty_on_hand)} ${esc(row.unit || "")}</td>
