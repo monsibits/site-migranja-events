@@ -1,9 +1,10 @@
+import { formatCents } from "../format.js";
 // Printable post-event report. All dates and times are shown in Manila time.
 import { api, downloadPostEventCsv, escapeHtml, formatDate, formatDateTime } from "./api.js";
 import { deleteOfflineReport, getOfflineReport, getPendingOps, saveOfflineReport } from "./offline-db.js";
 
 const esc = escapeHtml;
-const money = (cents) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(cents || 0) / 100);
+const money = (cents) => formatCents(cents);
 const when = (value) => {
   if (!value) return "—";
   if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) return value;
@@ -93,7 +94,7 @@ export async function viewPostEventReport(main, user, eventId) {
     <div class="per-stack">
       ${section("Event", "", `<div data-report-status-wrap>${statusHtml(report, pending)}</div>
         <dl class="per-details">
-          <div><dt>Date</dt><dd><span class="per-nowrap">${esc(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${String(e.date).slice(0, 10)}T12:00:00Z`)))}</span></dd></div>
+          <div><dt>Date</dt><dd><span class="per-nowrap">${esc(formatDate(e.date, { weekday: "short" }))}</span></dd></div>
           <div><dt>Client</dt><dd>${esc(e.client || "—")}</dd></div>
           <div><dt>Venue</dt><dd>${esc(e.venue || "—")}</dd></div>
           <div><dt>Type</dt><dd>${esc(e.type || "—")}</dd></div>

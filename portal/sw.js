@@ -9,6 +9,7 @@ const SHELL_URLS = [
   "/assets/css/layout.css",
   "/assets/css/components.css",
   "/assets/css/portal.css",
+  "/assets/js/format.js",
   "/assets/css/polish.css",
   "/assets/js/portal/api.js",
   "/assets/js/portal/app.js",

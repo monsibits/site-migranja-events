@@ -1,6 +1,7 @@
+import { formatMoney, formatStatus, statusBadge } from "../format.js";
 // Owner and Admin review for client payment proofs, signed copies, follow-ups and contract versions.
 // Preview only. Payment proofs are never recorded as payments here.
-import { api, escapeHtml } from "./api.js";
+import { api, escapeHtml, formatDate } from "./api.js";
 
 const esc = escapeHtml;
 
@@ -10,11 +11,11 @@ function onPreview() {
 }
 
 function money(value) {
-  return "₱" + Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatMoney(Number(value || 0));
 }
 
 function day(value) {
-  return value ? String(value).slice(0, 10) : "—";
+  return value ? (formatDate(value) || "—") : "—";
 }
 
 function panelBox(panel, attr) {
@@ -71,7 +72,7 @@ function signedCopyHtml(copy, includeMeta) {
     <div class="signed-copy" data-signed-copy-doc>
       <h3>Contract ${esc(c.number || "")} · Version ${esc(c.version || 1)}</h3>
       <p><strong>Client:</strong> ${esc(c.client_name || "")}</p>
-      <p><strong>Event:</strong> ${esc([c.event_date, c.venue].filter(Boolean).join(" · ") || "—")}</p>
+      <p><strong>Event:</strong> ${esc([c.event_date && formatDate(c.event_date), c.venue].filter(Boolean).join(" · ") || "—")}</p>
       ${lines.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Item</th><th>Qty</th><th>Amount</th></tr></thead><tbody>
         ${lines.map((l) => `<tr><td>${esc(l.label || "")}</td><td>${esc(l.qty ?? "")}</td><td>${money(l.amount)}</td></tr>`).join("")}
       </tbody></table></div>` : ""}
@@ -116,7 +117,7 @@ export async function renderFollowUps(panel) {
   const leadTable = (rows, empty) => rows.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Lead</th><th>Status</th><th>Event</th><th>Follow up on</th><th></th></tr></thead><tbody>
         ${rows.map((l) => `<tr data-followup-lead="${esc(l.id)}">
           <td>${esc(l.name || "")}</td><td>${esc(l.status || "")}</td>
-          <td>${esc([l.event_date, l.venue].filter(Boolean).join(" · ") || "—")}</td>
+          <td>${esc([l.event_date && formatDate(l.event_date), l.venue].filter(Boolean).join(" · ") || "—")}</td>
           <td>${esc(l.follow_up_on || "—")}${l.follow_up_on && l.follow_up_on <= data.today ? " · Due" : l.follow_up_on ? " · Upcoming" : ""}</td>
           <td class="row-actions"><input type="date" aria-label="Follow-up date for ${esc(l.name || "")}" value="${esc(l.follow_up_on || "")}" data-fu-date="${esc(l.id)}">
             <button class="btn btn-ghost" type="button" data-fu-save="${esc(l.id)}">Save</button></td>
@@ -136,7 +137,7 @@ export async function renderFollowUps(panel) {
       <h3>Quote expiry</h3>
       ${quotes.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Quote</th><th>Client</th><th>Status</th><th>Valid until</th><th></th></tr></thead><tbody>
         ${quotes.map((q) => `<tr><td>${esc(q.number || "")}</td><td>${esc(q.client_name || "")}</td><td>${esc(q.status || "")}</td>
-          <td>${esc(q.valid_until || "")}</td><td>${esc(stateLabel[q.state] || q.state || "")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted tiny">No quotes are expiring soon.</p>`}
+          <td>${esc(q.valid_until ? formatDate(q.valid_until) : "")}</td><td>${esc(stateLabel[q.state] || q.state || "")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted tiny">No quotes are expiring soon.</p>`}
       <p class="form-error" data-fu-error hidden></p>
     </section>`;
   panel.querySelectorAll("[data-fu-save]").forEach((btn) => {
@@ -209,7 +210,7 @@ async function showProof(panel, id) {
         <div>
           <h3>Payment schedule</h3>
           ${schedule.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Item</th><th>Due</th><th>Amount</th><th>Paid</th><th>Status</th></tr></thead><tbody>
-            ${schedule.map((s) => `<tr><td>${esc(s.kind || "")}</td><td>${esc(s.due_date || "—")}</td><td>${money(s.amount)}</td><td>${money(s.paid)}</td><td>${esc(s.status || "")}</td></tr>`).join("")}
+            ${schedule.map((s) => `<tr><td>${esc(s.kind ? formatStatus(s.kind) : "")}</td><td>${esc(s.due_date ? formatDate(s.due_date) : "—")}</td><td>${money(s.amount)}</td><td>${money(s.paid)}</td><td>${esc(s.status ? formatStatus(s.status) : "")}</td></tr>`).join("")}
           </tbody></table></div>` : `<p class="muted tiny">No payment schedule yet.</p>`}
         </div>
       </div>

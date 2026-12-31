@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatMoney } from "./api.js";
+import { api, escapeHtml, formatMoney, formatDate } from "./api.js";
 
 const esc = escapeHtml;
 
@@ -37,7 +37,7 @@ export async function viewOversight(main) {
   const w = data.week;
   const ex = data.exceptions || {};
   main.innerHTML = `
-    <div class="page-head"><div><p class="kicker">Owner only</p><h1>Oversight</h1><p class="muted">Week of ${esc(w.start)} to ${esc(w.end)} · Asia/Manila${data.includes_sample ? " · includes SAMPLE records" : ""}</p></div></div>
+    <div class="page-head"><div><p class="kicker">Owner only</p><h1>Oversight</h1><p class="muted">Week of ${esc(formatDate(w.start))} to ${esc(formatDate(w.end))} · Manila time${data.includes_sample ? " · includes SAMPLE records" : ""}</p></div></div>
     <nav class="oversight-weeks" aria-label="Week">
       <a class="btn btn-ghost" href="#/oversight?week=${esc(w.previous)}">Previous week</a>
       <a class="btn btn-ghost" href="#/oversight">This week</a>
@@ -53,10 +53,10 @@ export async function viewOversight(main) {
     </div>
     <h2 class="oversight-heading">Exceptions</h2>
     <div class="oversight-exceptions-grid">
-      ${exceptionList("Overdue payments", ex.overdue_payments || [], "No overdue payments.", (x) => `Due ${x.due_date} · ${formatMoney(x.amount)}`)}
-      ${exceptionList("Open incidents", ex.open_incidents || [], "No open incidents.", (x) => x.event_date || "")}
-      ${exceptionList("Missed checklists", ex.missed_checklists || [], "No missed checklists.", (x) => x.event_date || "")}
-      ${exceptionList("Unsigned contracts for upcoming events", ex.unsigned_contracts || [], "No unsigned contracts for upcoming events.", (x) => x.event_date || "")}
+      ${exceptionList("Overdue payments", ex.overdue_payments || [], "No overdue payments.", (x) => `Due ${formatDate(x.due_date)} · ${formatMoney(x.amount)}`)}
+      ${exceptionList("Open incidents", ex.open_incidents || [], "No open incidents.", (x) => x.event_date ? formatDate(x.event_date) : "")}
+      ${exceptionList("Missed checklists", ex.missed_checklists || [], "No missed checklists.", (x) => x.event_date ? formatDate(x.event_date) : "")}
+      ${exceptionList("Unsigned contracts for upcoming events", ex.unsigned_contracts || [], "No unsigned contracts for upcoming events.", (x) => x.event_date ? formatDate(x.event_date) : "")}
     </div>
     <section class="portal-card">
       <h2>Upcoming events this week</h2>

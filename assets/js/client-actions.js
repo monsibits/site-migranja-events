@@ -1,5 +1,6 @@
+import { formatDateTime } from "./format.js";
 // Payment proof upload, contract signing and signed copy for the client page.
-import { setExtras, clientContext, startClient } from "./client.js";
+import { setExtras, setSignedRenderer, clientContext, startClient } from "./client.js";
 
 const ctx = clientContext();
 const { el, card, money } = ctx;
@@ -49,6 +50,7 @@ function proofCard(data) {
   const file = el("input");
   file.type = "file";
   file.id = "proof-file";
+  file.className = "client-file";
   file.accept = "image/jpeg,image/png,application/pdf";
   const noteLabel = el("label", "Note (optional)", "client-label");
   noteLabel.htmlFor = "proof-note";
@@ -196,8 +198,10 @@ function signCard(signing) {
 
 function signedCard(signing) {
   const c = card("Your signed contract");
+  c.classList.add("client-signed-card");
+  if (signing.contract_number) c.querySelector("h2").textContent = `Signed contract ${signing.contract_number}`;
   const s = signing.signed || {};
-  c.append(note(`Signed by ${s.signer_name || "you"}${s.signed_at_manila ? ` on ${s.signed_at_manila}` : ""}. Salamat po!`));
+  c.append(note(`Signed by ${s.signer_name || "you"}${s.signed_at_manila ? ` on ${formatDateTime(s.signed_at_manila)} Manila time` : ""}. Salamat po!`));
   const btn = el("button", "View and print signed copy", "client-btn");
   btn.type = "button";
   const slot = el("div", null, "client-signed-copy");
@@ -238,20 +242,23 @@ function signedCopy(copy) {
   wrap.append(el("p", `Total: ${money(c.total)} · Reservation: ${money(c.deposit_due)}`));
   if (c.terms) wrap.append(el("p", c.terms, "client-terms"));
   wrap.append(el("p", `Signed by: ${copy.signer_name || ""}`));
-  wrap.append(el("p", `Signed at: ${copy.signed_at_manila || ""}`));
+  wrap.append(el("p", `Signed at: ${copy.signed_at_manila ? `${formatDateTime(copy.signed_at_manila)} Manila time` : ""}`));
   wrap.append(el("p", `Agreement: ${copy.consent_text || ""}`));
-  wrap.append(el("p", `Document hash (SHA-256): ${copy.document_hash || ""}`, "client-muted client-hash"));
   const img = el("img", null, "client-signature-img");
   img.src = copy.signature_png || "";
   img.alt = `Signature of ${copy.signer_name || "the client"}`;
   wrap.append(img);
+  const details = el("details", null, "client-technical");
+  details.append(el("summary", "Document verification details"), el("p", `SHA-256: ${copy.document_hash || ""}`, "client-muted client-hash"));
+  wrap.append(details);
   return wrap;
 }
 
+setSignedRenderer(signedCard);
 setExtras((doc, data) => {
   const nodes = [];
   const signing = data.signing;
-  if (signing && doc.contract) nodes.push(signing.signed ? signedCard(signing) : signCard(signing));
+  if (signing && doc.contract && !signing.signed) nodes.push(signCard(signing));
   if (doc.contract || doc.quote) nodes.push(proofCard(data));
   return nodes;
 });

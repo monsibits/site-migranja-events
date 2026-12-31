@@ -790,3 +790,9 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
   .finance-cards table.data td.cell-nowrap { white-space: nowrap; overflow-wrap: normal; }
 }
 .finance-table td.cell-nowrap { white-space: nowrap; }
+
+.format-status { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; background: #f3ece3; color: #4a3a34; font-size: 15px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.format-status--signed, .format-status--accepted, .format-status--paid, .format-status--confirmed, .format-status--completed { background: #e6f1e6; color: #2f6b3a; }
+.format-status--sent { background: #e8eff5; color: #254e70; }
+.format-status--rejected, .format-status--cancelled, .format-status--canceled, .format-status--overdue, .format-status--failed { background: #fbeeee; color: #8b1e12; }
+.format-status--partial, .format-status--pending { background: #fbf0d9; color: #8a5a12; }

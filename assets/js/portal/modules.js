@@ -1,3 +1,4 @@
+import { formatStatus, statusBadge } from "../format.js";
 /**
  * Operations module screens for the staff portal.
  * Phone-first cards and a compact header already come from portal.css / app.js.
@@ -145,35 +146,7 @@ function titleCase(value) {
 }
 
 function friendlyStatus(value) {
-  const key = String(value || "").toLowerCase().replace(/\s+/g, "_");
-  const labels = {
-    pending: "Pending",
-    in_progress: "In progress",
-    done: "Done",
-    completed: "Completed",
-    inspected: "Inspected",
-    failed: "Needs another pass",
-    cancelled: "Cancelled",
-    canceled: "Cancelled",
-    open: "Open",
-    closed: "Closed",
-    pre: "Pre-event",
-    post: "Post-event",
-    daily: "Daily",
-    deep: "Deep clean",
-    draft: "Draft",
-    ordered: "Ordered",
-    received: "Received",
-    approved: "Approved",
-    declined: "Declined",
-    paid: "Paid",
-    resolved: "Resolved",
-    confirmed: "Confirmed",
-    tentative: "Tentative",
-    setup: "Setup",
-    booked: "Booked"
-  };
-  return labels[key] || (value ? titleCase(value) : "—");
+  return formatStatus(value);
 }
 
 export function openModal({ title, message, confirmLabel = "OK", cancelLabel = "Cancel", danger = false, input = null, fields = null }) {
@@ -533,7 +506,7 @@ function renderPipeline(panel, data) {
           ${by[stage].length ? by[stage].map((lead) => `
             <article class="pipeline-card">
               <strong>${esc(lead.name)}${sampleChip(lead)}</strong>
-              <p class="muted tiny">${esc([lead.type, lead.venue, lead.event_date, lead.pax ? `${lead.pax} pax` : ""].filter(Boolean).join(" · ") || "No event details yet")}</p>
+              <p class="muted tiny">${esc([lead.type, lead.venue, lead.event_date && formatDate(lead.event_date), lead.pax ? `${lead.pax} pax` : ""].filter(Boolean).join(" · ") || "No event details yet")}</p>
             </article>`).join("") : `<p class="muted tiny">None</p>`}
         </section>`).join("")}
     </div>
@@ -628,7 +601,7 @@ function renderLeads(panel, data) {
       <thead><tr><th>Name</th><th>Event</th><th>Stage</th><th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
         <td>${esc(row.name)}${sampleChip(row)}<br><span class="muted tiny">${esc(row.contact || "")}</span></td>
-        <td>${esc([row.event_date, row.venue, row.type].filter(Boolean).join(" · ") || "—")}</td>
+        <td>${esc([row.event_date && formatDate(row.event_date), row.venue, row.type].filter(Boolean).join(" · ") || "—")}</td>
         <td>${canWrite("sales") ? `<select data-lead-stage data-id="${esc(row.id)}">${stages.map((s) => `<option ${row.status === s ? "selected" : ""}>${s}</option>`).join("")}</select>` : esc(row.status)}</td>
         <td class="row-actions">${canWrite("sales") ? `<button class="btn btn-ghost" type="button" data-edit-lead="${esc(row.id)}">Edit</button>` : ""}${canWrite("sales") ? `<a class="btn btn-ghost" href="#/sales?tab=quotes&lead=${esc(row.id)}">Quote</a>` : ""}</td>
       </tr>`).join("")}</tbody>
@@ -701,8 +674,8 @@ function printQuote(quote) {
     <p class="muted">Quotation</p>
     <h1>${esc(quote.number || "Quote")}</h1>
     <p><strong>${esc(quote.client_name || "")}</strong><br>
-    ${esc([quote.event_date, quote.venue].filter(Boolean).join(" · "))}<br>
-    Status: ${esc(quote.status || "")}${quote.valid_until ? ` · Valid until ${esc(quote.valid_until)}` : ""}</p>
+    ${esc([quote.event_date && formatDate(quote.event_date), quote.venue].filter(Boolean).join(" · "))}<br>
+    Status: ${quote.status ? statusBadge(quote.status) : ""}${quote.valid_until ? ` · Valid until ${esc(formatDate(quote.valid_until))}` : ""}</p>
     <table><thead><tr><th>Item</th><th>Qty</th>${isOwner() || quote.total != null ? "<th>Amount</th>" : ""}</tr></thead>
     <tbody>${lines.map((line) => `<tr><td>${esc(line.label || "")}</td><td>${esc(line.qty ?? 1)}</td>${quote.total != null ? `<td>${money((line.qty || 1) * (line.unit_price || 0))}</td>` : ""}</tr>`).join("")}</tbody></table>
     ${quote.total != null ? `<p class="total">Total: ${money(quote.total)}${quote.discount ? ` (discount ${money(quote.discount)})` : ""}</p>` : ""}
@@ -715,7 +688,7 @@ function printContract(row) {
     <p class="muted">Booking contract</p>
     <h1>${esc(row.number || "Contract")}</h1>
     <p>This booking is between <strong>Mi Granja Events and Leisure Inc.</strong> and <strong>${esc(row.client_name || "")}</strong>.</p>
-    <p>Event date: ${esc(row.event_date || "TBA")}<br>Venue: ${esc(row.venue || "TBA")}<br>Status: ${esc(row.status || "")}</p>
+    <p>Event date: ${esc(row.event_date ? formatDate(row.event_date) : "TBA")}<br>Venue: ${esc(row.venue || "TBA")}<br>Status: ${row.status ? statusBadge(row.status) : ""}</p>
     ${row.total != null ? `<p class="total">Contract total: ${money(row.total)}<br>Reservation due: ${money(row.deposit_due)}</p>` : ""}
     ${row.terms ? `<p>${esc(row.terms)}</p>` : "<p>Fifty percent reservation, balance due seven days before the event. Terms may be updated in writing.</p>"}
   `);
@@ -765,8 +738,8 @@ function renderQuotes(panel, data) {
       <tbody>${rows.map((row) => `<tr>
         <td class="cell-nowrap">${esc(row.number || "")}${sampleChip(row)}</td>
         <td>${esc(row.client_name || "")}</td>
-        <td class="cell-nowrap">${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
-        <td>${esc(row.status || "")}</td>
+        <td class="cell-nowrap">${esc([row.event_date && formatDate(row.event_date), row.venue].filter(Boolean).join(" · ") || "—")}</td>
+        <td>${row.status ? statusBadge(row.status) : ""}</td>
         ${canWrite("sales") ? `<td>${money(row.total)}</td>` : ""}
         <td class="row-actions">
           ${canWrite("sales") && row.status !== "accepted" ? `<button class="btn btn-ghost" type="button" data-edit-quote="${esc(row.id)}">Edit</button>` : ""}
@@ -853,7 +826,7 @@ async function renderContracts(panel, data) {
       ${contractSchedule.length ? `<div class="table-wrap"><table class="data">
         <thead><tr><th>Type</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Remaining</th></tr></thead>
         <tbody>${contractSchedule.map((row) => `<tr data-installment="${esc(row.id)}" tabindex="-1">
-          <td>${esc(friendlyStatus(row.kind))}</td><td class="cell-nowrap">${esc(row.due_date || "—")}</td>
+          <td>${esc(friendlyStatus(row.kind))}</td><td class="cell-nowrap">${esc(row.due_date ? formatDate(row.due_date) : "—")}</td>
           <td>${money((row.amount_cents || 0) / 100)}</td><td>${money((row.paid_cents || 0) / 100)}</td><td>${money((row.remaining_cents || 0) / 100)}</td>
         </tr>`).join("")}</tbody></table></div>` : `<p class="muted">No payment schedule for this contract.</p>`}
     </section>` : ""}
@@ -875,8 +848,8 @@ async function renderContracts(panel, data) {
       <tbody>${rows.map((row) => `<tr>
         <td class="cell-nowrap">${esc(row.number || "")}${sampleChip(row)}</td>
         <td>${esc(row.client_name || "")}</td>
-        <td class="cell-nowrap">${esc([row.event_date, row.venue].filter(Boolean).join(" · ") || "—")}</td>
-        <td>${esc(row.status || "")}</td>
+        <td class="cell-nowrap">${esc([row.event_date && formatDate(row.event_date), row.venue].filter(Boolean).join(" · ") || "—")}</td>
+        <td>${row.status ? statusBadge(row.status) : ""}</td>
         ${isOwner() ? `<td>${money(row.total)}</td>` : ""}
         <td class="row-actions">${isOwner() ? `<button class="btn btn-ghost" type="button" data-edit-contract="${esc(row.id)}">Edit</button>` : ""}<button class="btn btn-ghost" type="button" data-print-contract="${esc(row.id)}">Print</button></td>
       </tr>`).join("")}</tbody>
@@ -991,7 +964,7 @@ function renderPayments(panel, data) {
         if ((row.remaining_cents || 0) <= 0) continue;
         const opt = document.createElement("option");
         opt.value = row.id;
-        opt.textContent = `${row.kind || "Installment"} · due ${row.due_date || "no date"} · ${money((row.remaining_cents || 0) / 100)} left`;
+        opt.textContent = `${row.kind || "Installment"} · due ${row.due_date ? formatDate(row.due_date) : "no date"} · ${money((row.remaining_cents || 0) / 100)} left`;
         installmentSel.appendChild(opt);
       }
     } catch {}
@@ -1075,7 +1048,7 @@ export async function viewEventSheet(eventId, main = ctx.main) {
         <thead><tr><th>Type</th><th>Due date</th><th>Amount</th><th>Paid</th><th>Remaining</th><th>Contract</th></tr></thead>
         <tbody>${data.payment_schedule.map((row) => `<tr id="installment-${esc(row.id)}" data-installment="${esc(row.id)}" tabindex="-1">
           <td>${esc(friendlyStatus(row.kind))}</td>
-          <td class="cell-nowrap">${esc(row.due_date || "—")}</td>
+          <td class="cell-nowrap">${esc(row.due_date ? formatDate(row.due_date) : "—")}</td>
           <td>${money((row.amount_cents || 0) / 100)}</td>
           <td>${money((row.paid_cents || 0) / 100)}</td>
           <td>${money((row.remaining_cents || 0) / 100)}</td>
@@ -1168,7 +1141,7 @@ function renderHkJobs(panel, jobsData, areasData, templatesData) {
           <div>
             <p class="kicker">${esc(friendlyStatus(job.kind))} · ${esc(friendlyStatus(job.status))}${sampleChip(job)}</p>
             <h2>${esc(job.title)}</h2>
-            <p class="muted tiny">${esc([job.event_client || job.event_title, job.event_date, job.area_name, job.assigned_name, job.due ? `Due ${job.due}` : ""].filter(Boolean).join(" · ") || "")}</p>
+            <p class="muted tiny">${esc([job.event_client || job.event_title, job.event_date && formatDate(job.event_date), job.area_name, job.assigned_name, job.due ? `Due ${job.due}` : ""].filter(Boolean).join(" · ") || "")}</p>
           </div>
           <select data-job-status data-id="${esc(job.id)}">${statuses.map((s) => `<option value="${esc(s)}" ${job.status === s ? "selected" : ""}>${esc(friendlyStatus(s))}</option>`).join("")}</select>
         </div>
@@ -1575,7 +1548,7 @@ function renderAllocations(panel, allocData, itemsData) {
     ${rows.length ? `<div class="table-wrap"><table class="data">
       <thead><tr><th>Event</th><th>Item</th><th>Qty</th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td>${esc(row.event_date || "")} · ${esc(row.event_client || "")}${sampleChip(row)}</td>
+        <td>${esc(row.event_date ? formatDate(row.event_date) : "")} · ${esc(row.event_client || "")}${sampleChip(row)}</td>
         <td>${esc(row.item_name || "")}</td>
         <td>${esc(row.qty)} ${esc(row.unit || "")}</td>
       </tr>`).join("")}</tbody>
@@ -1882,7 +1855,7 @@ function renderLeave(panel, data, staffData) {
         <td>${esc(row.staff_name || row.name || "")}${sampleChip(row)}</td>
         <td>${esc(row.kind || row.type || "")}</td>
         <td>${esc(row.start_date)} – ${esc(row.end_date)}</td>
-        <td><span class="chip">${esc(row.status)}</span></td>
+        <td>${statusBadge(row.status)}</td>
         ${canManage ? `<td class="row-actions">${row.status === "pending" ? `
           <button class="btn btn-solid" type="button" data-leave="${esc(row.id)}" data-status="approved">Approve</button>
           <button class="btn btn-danger" type="button" data-leave="${esc(row.id)}" data-status="denied">Deny</button>` : ""}</td>` : ""}
@@ -2026,7 +1999,7 @@ function renderAdvances(panel, data, staffData) {
         <td>${esc(row.date)}</td>
         <td>${esc(row.staff_name || row.name || "")}${sampleChip(row)}</td>
         <td>${money(row.amount)}</td>
-        <td>${esc(row.status || (row.deducted_at ? "deducted" : "open"))}</td>
+        <td>${statusBadge(row.status || (row.deducted_at ? "deducted" : "open"))}</td>
       </tr>`).join("")}</tbody>
     </table></div>` : emptyState("No advances", "Salary advances will be deducted from a later payroll.")}
   `;

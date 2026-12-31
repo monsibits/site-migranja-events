@@ -1,3 +1,4 @@
+import { formatCents, formatStatus } from "../format.js";
 import { API_BASE, api, escapeHtml, formatDate, formatDateTime, getToken, todayISO } from "./api.js";
 import {
   discardOp,
@@ -36,13 +37,11 @@ function openModal({ title, body }) {
 }
 
 function php(cents) {
-  const n = Number(cents || 0) / 100;
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(n);
+  return formatCents(cents);
+}
+
+function posCategory(value) {
+  return ({ expo: "Expo", food: "Food & beverage", "add-on": "Add-on" })[value] || (value ? formatStatus(value) : "");
 }
 
 function parseCentsInput(text) {
@@ -298,7 +297,7 @@ export async function viewPos(main, user) {
             ${items.filter((i) => i.active !== 0).map((i) => `
               <button type="button" class="pos-item-btn pos-touch" data-add-item="${esc(i.id)}">
                 <span class="pos-item-btn__name">${esc(i.name)}</span>
-                <span class="pos-item-btn__meta">${esc(i.category)} · ${esc(php(i.price_cents))}</span>
+                <span class="pos-item-btn__meta">${esc(posCategory(i.category))} · ${esc(php(i.price_cents))}</span>
               </button>`).join("") || `<p class="muted">No active POS items yet.</p>`}
           </div>
         </section>
@@ -693,7 +692,7 @@ export async function viewPos(main, user) {
                 ${(sheet.items || []).slice(0, 60).map((it) => `
                   <tr>
                     <td>${esc(it.name)} (${esc(it.unit)})</td>
-                    <td>${esc(it.category)}</td>
+                    <td>${esc(posCategory(it.category))}</td>
                     <td>${it.expected_qty}</td>
                     <td><input type="number" min="0" step="1" class="pos-num-input" data-count-item="${esc(it.id)}" data-expected="${it.expected_qty}" placeholder="${it.expected_qty}"></td>
                   </tr>`).join("") || `<tr><td colspan="4" class="muted">No inventory items loaded.</td></tr>`}
@@ -796,7 +795,7 @@ export async function viewPos(main, user) {
             <table class="data">
               <thead><tr><th>Client / Event</th><th>Type</th><th>Due date</th><th>Remaining</th></tr></thead>
               <tbody>
-                ${overdue.map((i) => `<tr><td>${esc(i.client_name || i.event_title)}</td><td>${esc(i.kind)}</td><td>${esc(formatDate(i.due_date))}</td><td>${esc(php(i.remaining_cents))}</td></tr>`).join("")}
+                ${overdue.map((i) => `<tr><td>${esc(i.client_name || i.event_title)}</td><td>${esc(i.kind ? formatStatus(i.kind) : "")}</td><td>${esc(formatDate(i.due_date))}</td><td>${esc(php(i.remaining_cents))}</td></tr>`).join("")}
               </tbody>
             </table>
           </div>` : `<p class="muted">No overdue installments.</p>`}
@@ -824,8 +823,8 @@ export async function viewPos(main, user) {
               ${installments.map((i) => `
                 <tr>
                   <td>${esc(i.client_name || i.event_title)}</td>
-                  <td>${esc(i.kind)}</td>
-                  <td>${esc(i.due_date)}</td>
+                  <td>${esc(i.kind ? formatStatus(i.kind) : "")}</td>
+                  <td class="cell-nowrap">${esc(i.due_date ? formatDate(i.due_date) : "—")}</td>
                   <td>${esc(php(i.amount_cents))}</td>
                   <td>${esc(php(i.paid_cents))}</td>
                   <td>${esc(php(i.remaining_cents))}</td>
@@ -918,7 +917,7 @@ export async function viewPos(main, user) {
               ${items.map((i) => `
                 <tr>
                   <td>${esc(i.name)}</td>
-                  <td>${esc(i.category)}</td>
+                  <td>${esc(posCategory(i.category))}</td>
                   <td>${esc(php(i.price_cents))}</td>
                   <td>${esc(php(i.cost_cents))}</td>
                   <td>${i.active ? "Active" : "Inactive"}</td>

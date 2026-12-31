@@ -52,3 +52,16 @@
   body.client-printing .client-top, body.client-printing .client-foot, body.client-printing .client-card:not(:has(.signed-copy)), body.client-printing .client-btn { display: none !important; }
   body.client-printing { background: #fff; }
 }
+
+.client-card.client-signed-card { border: 1px solid #b9cfb5; border-top: 4px solid #477a43; background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 2px 8px rgba(75, 45, 25, .06); }
+.client-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.client-status--signed, .client-status--accepted { background: #e6f1e6; color: #2f6b3a; }
+.client-status--sent { background: #e8eff5; color: #254e70; }
+.client-status--rejected, .client-status--cancelled { background: #fbeeee; color: #8b1e12; }
+.client-form input.client-file { padding: 10px; border: 1px dashed #b99b82; background: #fffdf9; color: #4a3a34; cursor: pointer; }
+.client-form input.client-file::file-selector-button { font: inherit; font-weight: 600; min-height: 36px; margin-right: 10px; padding: 5px 12px; border: 1px solid #6b3f2a; border-radius: 6px; background: #f4e9df; color: #6b3f2a; cursor: pointer; }
+.client-form input.client-file:focus-visible { outline: 3px solid #6b3f2a; outline-offset: 2px; }
+.client-technical { margin-top: 12px; font-size: .85rem; color: #6d5d52; }
+.client-technical summary, .client-quote-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.client-quote-details summary { font-weight: 600; color: #6b3f2a; }
+.client-technical .client-hash { font-size: .8rem; overflow-wrap: anywhere; }

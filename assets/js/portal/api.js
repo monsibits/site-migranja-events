@@ -1,3 +1,4 @@
+import { formatDate as sharedDate, formatMoney as sharedMoney, formatDateTime as sharedDateTime } from "../format.js";
 const PREVIEW_API_BASE = "https://migranja-portal-preview.migranja-events.workers.dev";
 const LIVE_API_BASE = "https://migranja-portal.migranja-events.workers.dev";
 function resolveApiBase() {
@@ -117,42 +118,18 @@ export function todayISO(date = new Date()) {
 }
 
 export function formatDate(iso, options = {}) {
-  if (!iso) return "";
-  const raw = String(iso).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "";
-  const [y, m, d] = raw.split("-").map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d, 4, 0, 0));
-  if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-PH", {
-    timeZone: "Asia/Manila",
-    weekday: options.weekday,
-    year: "numeric",
-    month: options.month || "long",
-    day: "numeric"
-  }).format(date);
+  return sharedDate(iso, options);
 }
 
 export function formatMoney(amount) {
-  if (amount === null || amount === undefined || amount === "") return "TBD";
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-    maximumFractionDigits: 0
-  }).format(amount);
+  return sharedMoney(amount);
 }
 
 export function formatDateTime(iso) {
   if (!iso) return "";
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-PH", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit"
-  }).format(date);
+  return sharedDateTime(iso);
 }
 
 export function isValidContact(value) {

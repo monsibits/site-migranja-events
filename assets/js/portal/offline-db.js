@@ -1,3 +1,4 @@
+import { formatDateTime as sharedDateTime } from "../format.js";
 const DB_PREFIX = "mg_event_mode_v2_";
 const DB_VERSION = 1;
 const APP_VERSION = "v2.0-preview";
@@ -320,7 +321,7 @@ export async function flushSyncQueue(userId, apiFn) {
           expiredNow += 1;
           const changedAt = result.result.changed_at || op.created_at;
           store.put({ ...op, status: "failed", skipped: true, skip_reason: "expired",
-            error: `This change from ${new Date(changedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })} is older than 30 days and was not applied.`,
+            error: `This change from ${sharedDateTime(changedAt)} is older than 30 days and was not applied.`,
             failed_at: new Date().toISOString() });
         } else if (doneUuids.has(op.client_uuid)) store.delete(op.client_uuid);
         else if (result && isPermanentRejection(result)) {

@@ -1,12 +1,10 @@
+import { formatMonth } from "../format.js";
 import { api, formatDate, todayISO } from "./api.js";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function monthLabel(year, month) {
-  return new Intl.DateTimeFormat("en-PH", {
-    month: "long",
-    year: "numeric"
-  }).format(new Date(year, month, 1));
+  return formatMonth(year, month);
 }
 
 export function shiftMonth(year, month, delta) {

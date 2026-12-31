@@ -1,3 +1,4 @@
+import { formatDate, formatMoney, formatStatus } from "./format.js";
 // Client document page. The private token arrives in the URL fragment, which browsers never send
 // to a server. It is read once, removed from the address bar, and sent only in a POST body.
 const API = "https://migranja-portal-preview.migranja-events.workers.dev";
@@ -21,7 +22,7 @@ function el(tag, text, cls) {
 }
 
 function money(value) {
-  return "₱" + Number(value || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatMoney(Number(value || 0));
 }
 
 function showMessage(text) {
@@ -32,10 +33,15 @@ function showMessage(text) {
 
 function shortDate(value) {
   if (!value) return "—";
-  const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return String(value);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${Number(m[3])} ${months[Number(m[2]) - 1] || m[2]} ${m[1]}`;
+  return formatDate(value) || String(value);
+}
+
+function statusLine(value, suffix = "") {
+  const key = String(value || "").replace(/[^a-z]/gi, "").toLowerCase();
+  const line = el("p", null, "client-muted client-status-row");
+  line.append(el("span", "Status: "), el("span", formatStatus(value), `client-status client-status--${key}`));
+  if (suffix) line.append(el("span", suffix));
+  return line;
 }
 
 function scheduleList(rows) {
@@ -43,7 +49,7 @@ function scheduleList(rows) {
   rows.forEach((r) => {
     const item = el("div", null, "client-schedule__item");
     const head = el("div", null, "client-schedule__head");
-    head.append(el("strong", r.kind), el("span", r.status, `client-status client-status--${String(r.status || "").replace(/[^a-z]/gi, "")}`));
+    head.append(el("strong", formatStatus(r.kind)), el("span", formatStatus(r.status), `client-status client-status--${String(r.status || "").replace(/[^a-z]/gi, "")}`));
     const meta = el("dl", null, "client-schedule__meta");
     [["Due", shortDate(r.due_date)], ["Amount", money(r.amount)], ["Paid", money(r.paid)]].forEach(([k, v]) => {
       const field = el("div", null, "client-schedule__field");
@@ -78,17 +84,20 @@ function card(title) {
   return c;
 }
 
+let signedRenderer = null;
+export function setSignedRenderer(fn) { signedRenderer = fn; }
+
 function render(doc, data) {
   const nodes = [];
   const hello = card(`Hello, ${doc.client_name || "there"}!`);
-  const bits = [doc.event_date ? `Event date: ${doc.event_date}` : "", doc.venue ? `Venue: ${doc.venue}` : ""].filter(Boolean);
+  const bits = [doc.event_date ? `Event date: ${shortDate(doc.event_date)}` : "", doc.venue ? `Venue: ${doc.venue}` : ""].filter(Boolean);
   hello.append(el("p", "Here are your documents from Mi Granja Events. Salamat for choosing us!"));
   if (bits.length) hello.append(el("p", bits.join(" · "), "client-muted"));
   nodes.push(hello);
 
   if (doc.quote) {
     const q = card(`Quote ${doc.quote.number || ""}`);
-    q.append(el("p", `Status: ${doc.quote.status || ""}${doc.quote.valid_until ? ` · Valid until ${doc.quote.valid_until}` : ""}`, "client-muted"));
+    q.append(statusLine(doc.quote.status, doc.quote.valid_until ? ` · Valid until ${shortDate(doc.quote.valid_until)}` : ""));
     if (doc.quote.lines && doc.quote.lines.length) {
       q.append(table(
         [{ label: "Item" }, { label: "Qty", num: true }, { label: "Amount", num: true }],
@@ -97,15 +106,32 @@ function render(doc, data) {
     }
     if (doc.quote.discount) q.append(el("p", `Discount: ${money(doc.quote.discount)}`));
     q.append(el("p", `Quote total: ${money(doc.quote.total)}`));
-    nodes.push(q);
+    if (data && data.signing && data.signing.signed && doc.contract) {
+      const details = el("details", null, "client-quote-details");
+      details.append(el("summary", `Original quote ${doc.quote.number || ""}`.trim()));
+      details.append(...[...q.children].slice(1));
+      const collapsed = el("section", null, "client-card");
+      collapsed.append(details);
+      nodes.push(collapsed);
+    } else {
+      nodes.push(q);
+    }
   }
 
   if (doc.contract) {
+    const isSigned = Boolean(signedRenderer && data && data.signing && data.signing.signed);
     const c = card(`Contract ${doc.contract.number || ""}`);
-    c.append(el("p", `Status: ${doc.contract.status || ""}${doc.contract.signed_at ? ` · Signed ${String(doc.contract.signed_at).slice(0, 10)}` : ""}`, "client-muted"));
+    c.append(statusLine(doc.contract.status, doc.contract.signed_at ? ` · Signed ${shortDate(doc.contract.signed_at)}` : ""));
     c.append(el("p", `Contract total: ${money(doc.contract.total)} · Reservation: ${money(doc.contract.deposit_due)}`));
-    if (doc.contract.terms) {
+    if (doc.contract.terms && !isSigned) {
       c.append(el("h3", "Terms"), el("p", doc.contract.terms, "client-terms"));
+    }
+    if (isSigned) {
+      c.classList.add("client-signed-card");
+      c.querySelector("h2").textContent = `Signed contract ${doc.contract.number || ""}`.trim();
+      const signed = signedRenderer(data.signing);
+      // Combine the contract summary and signed copy into one card.
+      for (const child of [...signed.children].slice(1)) c.append(child);
     }
     nodes.push(c);
   }
