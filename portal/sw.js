@@ -1,4 +1,4 @@
-const CACHE_NAME = "mg-portal-shell-v2-p26";
+const CACHE_NAME = "mg-portal-shell-v2-p27";
 // Install revision: mobile sales cards.
 const SHELL_URLS = [
   "/portal/",

@@ -20,12 +20,16 @@ function detail(k) {
   return "";
 }
 
+function displayText(value) {
+  return String(value ?? "").replace(/\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, (date) => formatDate(date) || date);
+}
+
 function exceptionList(title, items, empty, extra) {
   return `<section class="portal-card oversight-exceptions" data-exception-group>
     <h2>${esc(title)} <span class="chip">${items.length}</span></h2>
     ${items.length ? `<ul class="oversight-list">${items.map((x) => `<li>
-      <a class="oversight-link" href="${esc(x.href)}">${esc(x.label)}</a>
-      <span class="muted">${esc(extra(x))}</span>
+      <a class="oversight-link" href="${esc(x.href)}">${esc(displayText(x.label))}</a>
+      <span class="muted">${esc(displayText(extra(x)))}</span>
     </li>`).join("")}</ul>` : `<p class="muted">${esc(empty)}</p>`}
   </section>`;
 }
@@ -62,6 +66,6 @@ export async function viewOversight(main) {
       <h2>Upcoming events this week</h2>
       ${(data.upcoming_events || []).length ? `<ul class="oversight-list">${data.upcoming_events.map((e) => `<li>
         <a class="oversight-link" href="#/events?sheet=${encodeURIComponent(e.id)}">${esc(e.title || e.client || "Event")}</a>
-        <span class="muted">${esc(e.date)}${e.venue ? ` · ${esc(e.venue)}` : ""}</span></li>`).join("")}</ul>` : `<p class="muted">No upcoming events in this week.</p>`}
+        <span class="muted">${esc(formatDate(e.date))}${e.venue ? ` · ${esc(e.venue)}` : ""}</span></li>`).join("")}</ul>` : `<p class="muted">No upcoming events in this week.</p>`}
     </section>`;
 }

@@ -156,7 +156,7 @@ export async function viewPos(main, user) {
           <p class="tiny muted">Official BIR receipts and invoices are issued outside this system.</p>
           <p><strong>Number:</strong> ${esc(sale.receipt_no || sale.local_ref || "Pending")}<br>
              <strong>Time (Manila):</strong> ${esc(sale.created_at_manila || formatDateTime(sale.created_at) || "Saved offline")}<br>
-             <strong>Cashier:</strong> ${esc(sale.cashier_name || user.name)} · <strong>Channel:</strong> ${esc(sale.channel)}</p>
+             <strong>Cashier:</strong> ${esc(sale.cashier_name || user.name)} · <strong>Channel:</strong> ${esc(formatStatus(sale.channel))}</p>
           ${sale.voided_at ? `<p class="error-box"><strong>VOIDED</strong> by ${esc(sale.voided_by_name || sale.voided_by || "Owner")} (${esc(sale.voided_at_manila || sale.voided_at)}) — ${esc(sale.void_reason || "")}</p>` : ""}
           <table class="data">
             <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
@@ -290,7 +290,7 @@ export async function viewPos(main, user) {
               <span>Link to event</span>
               <select data-pos-event>
                 <option value="">Choose an event…</option>
-                ${events.map((e) => `<option value="${esc(e.id)}" ${eventId === e.id ? "selected" : ""}>${esc(e.date)} — ${esc(e.title)}</option>`).join("")}
+                ${events.map((e) => `<option value="${esc(e.id)}" ${eventId === e.id ? "selected" : ""}>${esc(formatDate(e.date))} — ${esc(e.title)}</option>`).join("")}
               </select>
             </label>` : ""}
           <div class="pos-items" data-pos-items>
@@ -383,7 +383,7 @@ export async function viewPos(main, user) {
           <table class="data">
             <thead><tr><th>Temp ref</th><th>Channel</th><th>Method</th><th>Saved</th></tr></thead>
             <tbody>
-              ${queued.map((o) => `<tr><td>${esc(o.payload?.local_ref || o.client_uuid.slice(0, 8))}</td><td>${esc(o.payload?.channel || "")}</td><td>${esc(o.payload?.payment?.method || "")}</td><td>${esc(formatDateTime(o.created_at))}</td></tr>`).join("")}
+              ${queued.map((o) => `<tr><td>${esc(o.payload?.local_ref || o.client_uuid.slice(0, 8))}</td><td>${esc(formatStatus(o.payload?.channel))}</td><td>${esc(formatStatus(o.payload?.payment?.method))}</td><td>${esc(formatDateTime(o.created_at))}</td></tr>`).join("")}
             </tbody>
           </table>
         </section>` : ""}
@@ -400,8 +400,8 @@ export async function viewPos(main, user) {
                   <tr>
                     <td data-label="Sales slip">${esc(s.receipt_no)}</td>
                     <td data-label="Time (Manila)">${esc(formatDateTime(s.created_at))}</td>
-                    <td data-label="Channel">${esc(s.channel)}</td>
-                    <td data-label="Method">${esc(s.payment ? s.payment.method : "")}</td>
+                    <td data-label="Channel">${esc(formatStatus(s.channel))}</td>
+                    <td data-label="Method">${esc(s.payment ? formatStatus(s.payment.method) : "")}</td>
                     <td data-label="Total">${esc(php(s.total_cents))}</td>
                     <td data-label="Status">${s.voided_at ? `<span class="chip">Voided</span>` : `<span class="chip">Completed</span>`}</td>
                     <td class="row-actions" data-label="Actions">
@@ -625,7 +625,7 @@ export async function viewPos(main, user) {
                   <td>${esc(php(s.expected_cents))}</td>
                   <td>${s.counted_cents != null ? esc(php(s.counted_cents)) : "—"}</td>
                   <td>${s.variance_cents != null ? esc(php(s.variance_cents)) : "—"}</td>
-                  <td>${esc(s.status)}</td>
+                  <td>${esc(formatStatus(s.status))}</td>
                 </tr>`).join("") || `<tr><td colspan="7" class="muted">No shifts yet.</td></tr>`}
             </tbody>
           </table>
@@ -713,7 +713,7 @@ export async function viewPos(main, user) {
                   <td>${esc(formatDateTime(c.created_at))}</td>
                   <td>${esc(c.location_name)}</td>
                   <td>${esc(c.counted_by_name || "")}</td>
-                  <td>${esc(c.status)}</td>
+                  <td>${esc(formatStatus(c.status))}</td>
                   <td>${(c.lines || []).map((l) => `${esc(l.name)}: ${l.counted_qty} (exp ${l.expected_qty})`).join("; ")}</td>
                   ${isOwner ? `<td>${esc(php(c.cost_impact_cents || 0))}</td>` : ""}
                   <td class="row-actions">
@@ -1001,7 +1001,7 @@ export async function viewPos(main, user) {
             <tbody>
               ${(disc.discounts || []).map((d) => `
                 <tr>
-                  <td>${esc(d.receipt_no)}</td><td>${esc(d.business_date)}</td><td>${esc(d.discount_by_name || "")}</td>
+                  <td>${esc(d.receipt_no)}</td><td>${esc(formatDate(d.business_date))}</td><td>${esc(d.discount_by_name || "")}</td>
                   <td>${esc(d.discount_reason || "")}</td><td>${esc(php(d.discount_cents))}</td><td>${esc(php(d.total_cents))}</td>
                 </tr>`).join("") || `<tr><td colspan="6" class="muted">No discounts in this date range.</td></tr>`}
             </tbody>
@@ -1035,7 +1035,7 @@ export async function viewPos(main, user) {
             <tbody>
               ${(revs.reviews || []).map((r) => `
                 <tr>
-                  <td>${esc(r.kind)}</td><td>${esc(r.message || "")}</td><td>${esc(formatDateTime(r.created_at))}</td>
+                  <td>${esc(formatStatus(r.kind))}</td><td>${esc(r.message || "")}</td><td>${esc(formatDateTime(r.created_at))}</td>
                   <td><button type="button" class="btn btn-ghost pos-touch" data-ack-rev="${esc(r.id)}">Acknowledge</button></td>
                 </tr>`).join("") || `<tr><td colspan="4" class="muted">No open review items.</td></tr>`}
             </tbody>

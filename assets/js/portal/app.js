@@ -1,3 +1,4 @@
+import { formatStatus } from "../format.js";
 import { viewDevices, viewEventMode } from "./event-mode.js";
 import { viewPos } from "./pos.js";
 import { viewOversight } from "./oversight.js";
@@ -893,7 +894,7 @@ async function viewEvents(main = pageMain) {
       <td>${esc(event.package || "—")}</td>
       <td>${esc(event.pax ?? "—")}</td>
       <td>${esc(event.venue || "—")}</td>
-      <td><span class="chip chip-${esc(String(event.status || "").toLowerCase())}">${esc(event.status || "")}</span></td>
+      <td><span class="chip chip-${esc(String(event.status || "").toLowerCase())}">${esc(formatStatus(event.status))}</span></td>
       <td class="row-actions"><div class="action-group">
         <button class="btn btn-ghost" type="button" data-action="edit-event" data-id="${esc(event.id)}">View</button>
         ${currentUser.role === "owner" ? `<a class="btn btn-ghost" href="#/events?sheet=${esc(event.id)}">Event sheet</a>` : ""}
@@ -1026,9 +1027,9 @@ async function viewRequests(main = pageMain) {
             <p class="kicker">${esc(formatDate(req.date, { weekday: "long" }))}</p>
             <h2>${esc(req.name)}${sampleMark(req, req.name)}</h2>
           </div>
-          <span class="chip chip-${esc(req.status)}">${esc(req.status)}</span>
+          <span class="chip chip-${esc(req.status)}">${esc(formatStatus(req.status))}</span>
         </div>
-        <p>${esc(req.type || "")}${req.package ? ` · ${esc(req.package)}` : ""} · ${esc(String(req.pax || ""))} guests · ${esc(req.venue || "Any")}</p>
+        <p>${esc(req.type ? formatStatus(req.type) : "")}${req.package ? ` · ${esc(req.package)}` : ""} · ${esc(String(req.pax || ""))} guests · ${esc(req.venue || "Any")}</p>
         <p class="muted">${esc(req.contact)}</p>
         <p class="tiny muted">Submitted ${esc(formatDateTime(req.created_at) || "")}</p>
         ${req.notes ? `<p>${esc(req.notes)}</p>` : ""}
@@ -1075,7 +1076,7 @@ async function viewSchedule(main = pageMain) {
         <div class="field"><label for="sh-end">End</label><input id="sh-end" name="end" type="time" required></div>
         <div class="field"><label for="sh-role">Assignment</label><input id="sh-role" name="role" placeholder="Coordinator"></div>
         <div class="field"><label for="sh-event">Event</label>
-          <select id="sh-event" name="eventId"><option value="">None</option>${events.map((item) => `<option value="${esc(item.id)}">${esc(item.date)} · ${esc(item.title || item.client)}</option>`).join("")}</select>
+          <select id="sh-event" name="eventId"><option value="">None</option>${events.map((item) => `<option value="${esc(item.id)}">${esc(formatDate(item.date))} · ${esc(item.title || item.client)}</option>`).join("")}</select>
         </div>
         <div data-form-error></div>
         <button class="btn btn-solid" type="submit">Save shift</button>
@@ -1133,7 +1134,7 @@ async function viewTasks(main = pageMain) {
         </div>
         <div class="field"><label for="tk-due">Due</label><input id="tk-due" name="due" type="date"></div>
         <div class="field"><label for="tk-event">Event</label>
-          <select id="tk-event" name="eventId"><option value="">None</option>${events.map((item) => `<option value="${esc(item.id)}">${esc(item.date)} · ${esc(item.title || item.client)}</option>`).join("")}</select>
+          <select id="tk-event" name="eventId"><option value="">None</option>${events.map((item) => `<option value="${esc(item.id)}">${esc(formatDate(item.date))} · ${esc(item.title || item.client)}</option>`).join("")}</select>
         </div>
         <div data-form-error></div>
         <button class="btn btn-solid" type="submit">Save task</button>
@@ -1285,7 +1286,7 @@ async function viewReports(main = pageMain) {
       <td>${esc(formatDate(event.date, { month: "short" }))}</td>
       <td>${esc(event.client || event.title || "")}${sampleMark(event, event.client)}</td>
       <td>${esc(event.venue || "—")}</td>
-      <td><span class="chip">${esc(event.status || "")}</span></td>
+      <td><span class="chip">${esc(formatStatus(event.status))}</span></td>
     </tr>
   `).join("");
   main.innerHTML = `

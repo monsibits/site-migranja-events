@@ -1,3 +1,4 @@
+import { formatStatus } from "../format.js";
 import { api, escapeHtml as esc, fetchAuthBlobUrl, formatDate, formatDateTime } from "./api.js";
 import {
   enqueueOp,
@@ -385,7 +386,7 @@ export async function viewEventMode(main, user) {
     }
   }
 
-  const banner = await syncBannerHtml(user.id, homeData.storage_backend);
+  const banner = await syncBannerHtml(user.id, user.role === "staff" ? null : homeData.storage_backend);
   const events = homeData.events || [];
   main.innerHTML = `
     <div class="page-head">
@@ -406,7 +407,7 @@ export async function viewEventMode(main, user) {
         <article class="portal-card em-event-card">
           <p class="kicker">${esc(formatDate(ev.date, { month: "short", weekday: "short" }))} · ${esc(ev.venue || "Venue TBD")}</p>
           <h2>${esc(ev.title || ev.client || "Event")}</h2>
-          <p class="muted">${esc(ev.type || "Event")} · ${esc(ev.pax ?? "—")} pax${ev.coordinator_name ? ` · Coord: ${esc(ev.coordinator_name)}` : ""}</p>
+          <p class="muted">${esc(ev.type ? formatStatus(ev.type) : "Event")} · ${esc(ev.pax ?? "—")} pax${ev.coordinator_name ? ` · Coord: ${esc(ev.coordinator_name)}` : ""}</p>
           <div class="em-pills">
             <span class="chip">Run sheet ${c.run_done || 0}/${c.run_steps || 0}</span>
             <span class="chip">Walkarounds ${c.walkarounds || 0}</span>
@@ -436,7 +437,7 @@ async function renderEventWorkspace(main, user, eventId, section) {
   const data = overlayQueuedOps(loaded.data, queuedOps, user);
   const ev = data.event;
   const details = data.details || {};
-  const banner = await syncBannerHtml(user.id, data.storage_backend);
+  const banner = await syncBannerHtml(user.id, user.role === "staff" ? null : data.storage_backend);
   const pendingOps = await getPendingOps(user.id);
   const tabs = [
     ["runsheet", "Run sheet"],
@@ -506,9 +507,9 @@ function renderRunSheet(panel, user, ev, data, reload) {
               <p class="kicker">${esc(s.time || "Anytime")}${s.owner ? ` · ${esc(s.owner)}` : ""}</p>
               <h3>${esc(s.title)}</h3>
               ${s.notes ? `<p class="muted">${esc(s.notes)}</p>` : ""}
-              ${s.done_at ? `<p class="tiny muted">${esc(s.status)} by ${esc(s.done_by_name || "staff")} · ${esc(formatDateTime(s.done_at))}</p>` : ""}
+              ${s.done_at ? `<p class="tiny muted">${esc(formatStatus(s.status))} by ${esc(s.done_by_name || "staff")} · ${esc(formatDateTime(s.done_at))}</p>` : ""}
             </div>
-            <span class="chip ${s.status === "done" ? "chip-confirmed" : s.status === "delayed" ? "chip-pending" : ""}">${esc(s.status)}</span>
+            <span class="chip ${s.status === "done" ? "chip-confirmed" : s.status === "delayed" ? "chip-pending" : ""}">${esc(formatStatus(s.status))}</span>
           </div>
           ${s.local ? `<p class="muted">Saved on this iPad · waiting to sync</p>` : `<div class="em-card-actions">
             <button class="btn ${s.status === "done" ? "btn-solid" : "btn-ghost"} em-btn" type="button" data-step-status="done" data-step-id="${esc(s.id)}">Done</button>
@@ -605,7 +606,7 @@ function renderChecklistsSection(panel, user, ev, data, phase, pendingOps, reloa
       <article class="portal-card em-run-card">
         <div class="em-step-card__head">
           <div>
-            <p class="kicker">Round ${esc(run.round_no || 1)} · ${esc(run.phase || phase)}</p>
+            <p class="kicker">Round ${esc(run.round_no || 1)} · ${esc(formatStatus(run.phase || phase))}</p>
             <h3>${esc(run.title)}</h3>
             <p class="muted tiny">${doneCount}/${items.length} ticked${signed ? ` · Signed off by ${esc(run.signed_off_by_name || "supervisor")} at ${esc(formatDateTime(run.signed_off_at))}` : ""}</p>
           </div>
@@ -780,11 +781,11 @@ function renderIncidents(panel, user, ev, data, reload) {
         <article class="portal-card">
           <div class="em-step-card__head">
             <div>
-              <p class="kicker">${esc(inc.type)} · ${esc(inc.severity)} severity</p>
+              <p class="kicker">${esc(formatStatus(inc.type))} · ${esc(formatStatus(inc.severity))} severity</p>
               <p>${esc(inc.detail)}</p>
               <p class="tiny muted">Reported by ${esc(inc.reported_by_name || "staff")} · ${esc(formatDateTime(inc.created_at))}${inc.resolved_at ? ` · Resolved by ${esc(inc.resolved_by_name || "staff")} at ${esc(formatDateTime(inc.resolved_at))}` : ""}</p>
             </div>
-            <span class="chip ${inc.status === "resolved" ? "chip-confirmed" : "chip-pending"}">${esc(inc.status)}</span>
+            <span class="chip ${inc.status === "resolved" ? "chip-confirmed" : "chip-pending"}">${esc(formatStatus(inc.status))}</span>
           </div>
           ${inc.resolution_notes ? `<p class="em-resolution-note"><strong>Resolution note:</strong> ${esc(inc.resolution_notes)}</p>` : ""}
           ${(inc.attachments || []).length ? `<div class="em-thumb-row">${inc.attachments.map((a) => `<img class="em-thumb" ${photoSrcAttr(a, a.filename || "Incident photo")} >`).join("")}</div>` : ""}
@@ -868,7 +869,7 @@ function renderArrivals(panel, user, ev, data, reload) {
         <article class="portal-card em-step-card">
           <div class="em-step-card__head">
             <div>
-              <p class="kicker">${esc(a.kind)} · Expected ${esc(a.expected_at || "TBD")}</p>
+              <p class="kicker">${esc(formatStatus(a.kind))} · Expected ${esc(a.expected_at || "TBD")}</p>
               <h3>${esc(a.name)}</h3>
               ${a.notes ? `<p class="muted">${esc(a.notes)}</p>` : ""}
               ${a.arrived_at ? `<p class="tiny muted">Arrived ${esc(formatDateTime(a.arrived_at))}${a.arrived_by_name ? ` · checked in by ${esc(a.arrived_by_name)}` : ""}</p>` : ""}

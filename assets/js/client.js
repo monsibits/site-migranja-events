@@ -6,12 +6,31 @@ const UNAVAILABLE = "This link is no longer available. Please contact Mi Granja 
 
 const main = document.getElementById("client-main");
 
+const CLIENT_TOKEN_KEY = "mg_client_link";
+const validToken = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
+
+function forgetClientToken() {
+  try { window.sessionStorage.removeItem(CLIENT_TOKEN_KEY); } catch { /* Storage may be unavailable. */ }
+}
+
 function takeToken() {
+  const hasFragment = Boolean(window.location.hash);
   const raw = (window.location.hash || "").replace(/^#/, "");
   if (window.location.hash || window.location.search) {
     history.replaceState(null, "", window.location.pathname);
   }
-  return /^[A-Za-z0-9_-]{43}$/.test(raw) ? raw : "";
+  if (hasFragment) {
+    forgetClientToken();
+    if (!validToken(raw)) return "";
+    try { window.sessionStorage.setItem(CLIENT_TOKEN_KEY, raw); } catch { /* The current page can still use the link. */ }
+    return raw;
+  }
+  try {
+    const saved = window.sessionStorage.getItem(CLIENT_TOKEN_KEY);
+    if (validToken(saved)) return saved;
+    if (saved !== null) forgetClientToken();
+  } catch { /* No saved link is available. */ }
+  return "";
 }
 
 function el(tag, text, cls) {
@@ -183,6 +202,7 @@ async function fetchDocument() {
 function clearDocument(text) {
   showingDocument = false;
   token = "";
+  forgetClientToken();
   showMessage(text);
 }
 
@@ -213,7 +233,13 @@ async function load() {
   if (!token) return showMessage(UNAVAILABLE);
   try {
     const { res, data } = await fetchDocument();
-    if (!res.ok || !data.document) return showMessage(data.message || UNAVAILABLE);
+    if (!res.ok || !data.document) {
+      if ([401, 403, 404, 410].includes(res.status) || res.ok) {
+        token = "";
+        forgetClientToken();
+      }
+      return showMessage(data.message || UNAVAILABLE);
+    }
     lastState = JSON.stringify([data.document, data.signing, data.proofs]);
     render(data.document, data);
     showingDocument = true;

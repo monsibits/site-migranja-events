@@ -1,9 +1,10 @@
-import { formatCents } from "../format.js";
+import { formatCents, formatStatus } from "../format.js";
 // Printable post-event report. All dates and times are shown in Manila time.
 import { api, downloadPostEventCsv, escapeHtml, formatDate, formatDateTime } from "./api.js";
 import { deleteOfflineReport, getOfflineReport, getPendingOps, saveOfflineReport } from "./offline-db.js";
 
 const esc = escapeHtml;
+const label = (value) => value === null || value === undefined || value === "" ? "—" : formatStatus(value);
 const money = (cents) => formatCents(cents);
 const when = (value) => {
   if (!value) return "—";
@@ -20,14 +21,14 @@ const when = (value) => {
 const dateParts = /((?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4}(?:,?\s+(?:at\s+)?\d{1,2}:\d{2}(?:\s?[AP]M)?)?|\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}(?:,?\s+(?:at\s+)?\d{1,2}:\d{2}(?:\s?[AP]M)?)?|\b\d{4}-\d{2}-\d{2}\b|\b\d{2}:\d{2}(?:–\d{2}:\d{2})?\b)/gi;
 const reportCell = (value) => String(value ?? "—").split(dateParts).map((part, i) => i % 2 ? `<span class="per-nowrap">${esc(part)}</span>` : esc(part)).join("");
 const table = (headers, rows, empty = "None recorded.") => rows.length
-  ? `<div class="table-wrap"><table class="data"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, index) => `<td data-label="${esc(headers[index])}">${reportCell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+  ? `<div class="table-wrap stack-cards per-cards"><table class="data"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, index) => `<td data-label="${esc(headers[index])}">${reportCell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
   : `<p class="muted">${esc(empty)}</p>`;
 const section = (title, summary, body, key = "") => `<section class="portal-card per-section" ${key ? `data-report-section="${esc(key)}"` : ""}><h2>${esc(title)}</h2>${summary ? `<p>${esc(summary)}</p>` : ""}${body}</section>`;
 
 function checkSection(title, data, key) {
   return section(title, `${data.completed} of ${data.total} ${key === "turnovers" ? "signed off" : "completed"}`,
     table(["Checklist", "Status", "Items", "Signed off"], data.items.map((c) => [
-      c.title, c.status, `${c.items_done} of ${c.items_total}`, c.signed_off_at ? `${when(c.signed_off_at)}${c.signed_off_by ? ` · ${c.signed_off_by}` : ""}` : "—"
+      c.title, label(c.status), `${c.items_done} of ${c.items_total}`, c.signed_off_at ? `${when(c.signed_off_at)}${c.signed_off_by ? ` · ${c.signed_off_by}` : ""}` : "—"
     ])), key);
 }
 
@@ -79,7 +80,7 @@ export async function viewPostEventReport(main, user, eventId) {
   const pending = await pendingFor(user, eventId);
   const e = report.event;
   const f = user.role === "owner" && !offlineAt ? report.finances : null;
-  const incidentRows = (list) => list.map((i) => [i.type, i.severity, i.detail, i.resolved_at ? `${when(i.resolved_at)}${i.resolution_notes ? ` · ${i.resolution_notes}` : ""}` : when(i.created_at)]);
+  const incidentRows = (list) => list.map((i) => [label(i.type), label(i.severity), i.detail, i.resolved_at ? `${when(i.resolved_at)}${i.resolution_notes ? ` · ${i.resolution_notes}` : ""}` : when(i.created_at)]);
   const fb = report.feedback || {};
 
   main.innerHTML = `<div class="per" data-post-event-report="${esc(e.id)}">
@@ -97,15 +98,15 @@ export async function viewPostEventReport(main, user, eventId) {
           <div><dt>Date</dt><dd><span class="per-nowrap">${esc(formatDate(e.date, { weekday: "short" }))}</span></dd></div>
           <div><dt>Client</dt><dd>${esc(e.client || "—")}</dd></div>
           <div><dt>Venue</dt><dd>${esc(e.venue || "—")}</dd></div>
-          <div><dt>Type</dt><dd>${esc(e.type || "—")}</dd></div>
+          <div><dt>Type</dt><dd>${esc(label(e.type))}</dd></div>
           <div><dt>Guests</dt><dd>${esc(e.headcount ?? "—")}</dd></div>
           <div><dt>Coordinator</dt><dd>${esc(e.coordinator || "—")}</dd></div>
-          <div><dt>Event status</dt><dd>${esc(e.status)}</dd></div>
+          <div><dt>Event status</dt><dd>${esc(label(e.status))}</dd></div>
         </dl><p class="muted">All times are Manila time. Report generated <span class="per-nowrap">${esc(when(report.generated_at))}</span>.</p>`, "event")}
       ${section("Staff and attendance", `${report.staff.total} assigned · ${report.staff.on_time} on time · ${report.staff.late} late · ${report.staff.not_clocked_in} not clocked in`,
         table(["Staff", "Role", "Date", "Call time – end", "Clock-in", "Clock-out"], report.staff.items.map((s) => [s.staff_name, s.role || "—", formatDate(s.date, { month: "short" }), `${s.call_time}–${s.end_time}`, `${s.attendance.label}${s.attendance.clock_in ? ` · ${s.attendance.clock_in}` : ""}`, s.attendance.clock_out || "—"])), "staff")}
       ${section("Run sheet", `${report.run_sheet.completed} of ${report.run_sheet.total} completed`,
-        table(["Time", "Step", "Status", "Completed at"], report.run_sheet.items.map((s) => [s.time || "—", s.title, s.status, when(s.done_at)])), "run-sheet")}
+        table(["Time", "Step", "Status", "Completed at"], report.run_sheet.items.map((s) => [s.time || "—", s.title, label(s.status), when(s.done_at)])), "run-sheet")}
       ${checkSection("Checklists", report.checklists, "checklists")}
       ${checkSection("Walkarounds", report.walkarounds, "walkarounds")}
       ${checkSection("Turnover sign-off", report.turnovers, "turnovers")}
@@ -113,15 +114,15 @@ export async function viewPostEventReport(main, user, eventId) {
         `<h3>Open</h3>${table(["Type", "Severity", "Details", "Reported"], incidentRows(report.incidents.open))}
          <h3>Resolved</h3>${table(["Type", "Severity", "Details", "Resolved"], incidentRows(report.incidents.resolved))}`, "incidents")}
       ${section("Arrivals", `${report.arrivals.completed} of ${report.arrivals.total} arrived`,
-        table(["Name", "Type", "Expected", "Arrived"], report.arrivals.items.map((a) => [a.name, a.kind, when(a.expected_at), a.arrived_at ? when(a.arrived_at) : "Not arrived"])), "arrivals")}
+        table(["Name", "Type", "Expected", "Arrived"], report.arrivals.items.map((a) => [a.name, label(a.kind), when(a.expected_at), a.arrived_at ? when(a.arrived_at) : "Not arrived"])), "arrivals")}
       ${section("Photos and signatures", `${report.photos.count} photo${report.photos.count === 1 ? "" : "s"} · ${report.signatures.count} signature${report.signatures.count === 1 ? "" : "s"}`,
-        table(["Contract", "Signature status", "Signed by", "Signed at"], report.signatures.contracts.map((c) => [c.number, c.signature_status, c.signatures.map((s) => s.signer_name).join(", ") || "—", when(c.signed_at)]), "No contracts recorded."), "signatures")}
+        table(["Contract", "Signature status", "Signed by", "Signed at"], report.signatures.contracts.map((c) => [c.number, label(c.signature_status), c.signatures.map((s) => s.signer_name).join(", ") || "—", when(c.signed_at)]), "No contracts recorded."), "signatures")}
       ${f ? section("Payments and refunds", "", `<dl class="per-details">
           <div><dt>Payments</dt><dd>${money(f.payments_cents)}</dd></div>
           <div><dt>Refunds</dt><dd>${money(f.refunds_cents)}</dd></div>
           <div><dt>Net payments</dt><dd>${money(f.net_payments_cents)}</dd></div>
           ${f.profit ? `<div><dt>Contract total</dt><dd>${money(f.profit.contract_total_cents)}</dd></div><div><dt>Balance</dt><dd>${money(f.profit.balance_cents)}</dd></div>` : ""}
-        </dl>${table(["Receipt", "Type", "Received", "Method", "Amount"], [...f.payments, ...f.refunds].map((p) => [p.receipt_no, p.kind, when(p.received_at), p.method || "—", money(p.amount_cents)]))}`, "payments") : ""}
+        </dl>${table(["Receipt", "Type", "Received", "Method", "Amount"], [...f.payments, ...f.refunds].map((p) => [p.receipt_no, label(p.kind), when(p.received_at), label(p.method), money(p.amount_cents)]))}`, "payments") : ""}
       ${f ? section("POS sales", `${f.pos_count} sale${f.pos_count === 1 ? "" : "s"} · ${money(f.pos_total_cents)}. Voided sales are excluded.`,
         table(["Receipt", "Date", "Amount"], f.pos_sales.map((p) => [p.receipt_no, when(p.business_date), money(p.total_cents)])), "pos") : ""}
       ${f ? section("Event profit", "", f.profit ? `<dl class="per-details">

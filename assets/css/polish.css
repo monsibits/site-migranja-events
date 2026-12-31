@@ -844,3 +844,24 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
 @media screen and (max-width: 1099px) {
   .stack-cards table.data tbody tr td .document-number .document-number-text { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* p27: stacked cards and aligned dashboard values. */
+@media screen and (max-width: 1099px) {
+  .stack-cards table.data[data-sales-payments] td.cell-nowrap,
+  .per .stack-cards .per-nowrap { white-space: normal; overflow-wrap: anywhere; }
+  .per .per-cards { max-width: 100%; }
+}
+.portal-body .dashboard-kpis,
+.portal-body .oversight-grid { align-items: stretch; }
+@supports (grid-template-rows: subgrid) {
+  @media screen and (min-width: 720px) {
+    .portal-body .dashboard-kpis { row-gap: 0; }
+    .portal-body .dashboard-kpis .portal-card {
+      display: grid; grid-template-rows: subgrid; grid-row: span 3;
+      row-gap: 0; margin-bottom: 16px; align-content: start;
+    }
+    .portal-body .dashboard-kpis .portal-card > .kicker { grid-row: 1; min-height: 0; }
+    .portal-body .dashboard-kpis .portal-card > .stat { grid-row: 2; }
+    .portal-body .dashboard-kpis .portal-card > :nth-child(3) { grid-row: 3; }
+  }
+}

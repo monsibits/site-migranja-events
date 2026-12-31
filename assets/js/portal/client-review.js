@@ -116,7 +116,7 @@ export async function renderFollowUps(panel) {
   const stateLabel = { expired: "Expired", expires_today: "Expires today", expiring_soon: "Expiring soon" };
   const leadTable = (rows, empty) => rows.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Lead</th><th>Status</th><th>Event</th><th>Follow up on</th><th></th></tr></thead><tbody>
         ${rows.map((l) => `<tr data-followup-lead="${esc(l.id)}">
-          <td>${esc(l.name || "")}</td><td>${esc(l.status || "")}</td>
+          <td>${esc(l.name || "")}</td><td>${esc(formatStatus(l.status))}</td>
           <td>${esc([l.event_date && formatDate(l.event_date), l.venue].filter(Boolean).join(" · ") || "—")}</td>
           <td>${esc(l.follow_up_on || "—")}${l.follow_up_on && l.follow_up_on <= data.today ? " · Due" : l.follow_up_on ? " · Upcoming" : ""}</td>
           <td class="row-actions"><input type="date" aria-label="Follow-up date for ${esc(l.name || "")}" value="${esc(l.follow_up_on || "")}" data-fu-date="${esc(l.id)}">
@@ -136,7 +136,7 @@ export async function renderFollowUps(panel) {
       </div>
       <h3>Quote expiry</h3>
       ${quotes.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Quote</th><th>Client</th><th>Status</th><th>Valid until</th><th></th></tr></thead><tbody>
-        ${quotes.map((q) => `<tr><td>${esc(q.number || "")}</td><td>${esc(q.client_name || "")}</td><td>${esc(q.status || "")}</td>
+        ${quotes.map((q) => `<tr><td>${esc(q.number || "")}</td><td>${esc(q.client_name || "")}</td><td>${esc(formatStatus(q.status))}</td>
           <td>${esc(q.valid_until ? formatDate(q.valid_until) : "")}</td><td>${esc(stateLabel[q.state] || q.state || "")}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted tiny">No quotes are expiring soon.</p>`}
       <p class="form-error" data-fu-error hidden></p>
     </section>`;
@@ -171,7 +171,7 @@ export async function renderProofReview(panel) {
       <p class="muted tiny">Uploading a proof never marks a payment as paid. Check each proof, record the payment manually in Payments, then mark the proof as reviewed.</p>
       ${proofs.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>Received</th><th>Client</th><th>Document</th><th>File</th><th>Status</th><th></th></tr></thead><tbody>
         ${proofs.map((p) => `<tr><td class="cell-nowrap">${esc(day(p.created_at))}</td><td>${esc(p.client_name || "—")}</td><td class="cell-nowrap">${esc(p.document_number || "—")}</td>
-          <td>${esc(p.filename || p.mime || "")}</td><td>${esc(p.status || "")}</td>
+          <td>${esc(p.filename || p.mime || "")}</td><td>${esc(formatStatus(p.status))}</td>
           <td class="row-actions"><button class="btn btn-ghost" type="button" data-open-proof="${esc(p.id)}">Review</button></td></tr>`).join("")}
       </tbody></table></div>` : `<p class="muted tiny">No payment proofs yet.</p>`}
     </section>
@@ -203,7 +203,7 @@ async function showProof(panel, id) {
       <div class="proof-review-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px">
         <div>
           <h3>Uploaded proof</h3>
-          <p class="muted tiny">${esc(p.filename || "")} · ${esc(p.mime || "")} · ${esc(day(p.created_at))} · ${esc(p.status || "")}</p>
+          <p class="muted tiny">${esc(p.filename || "")} · ${esc(p.mime || "")} · ${esc(day(p.created_at))} · ${esc(formatStatus(p.status))}</p>
           ${p.note ? `<p>Client note: ${esc(p.note)}</p>` : ""}
           ${preview}
         </div>

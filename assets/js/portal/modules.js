@@ -437,7 +437,7 @@ export async function viewOpsDashboard({ clockHtml = "", main = ctx.main } = {})
       { key: "revenue", label: "Revenue", color: "#6b3f2a" },
       { key: "expenses", label: "Expenses", color: "#c4894a" }
     ]) : chartHtml}
-    ${isOwner() && openIncidents.length ? `<section class="stack-gap"><h2>Open event incidents</h2><ul class="stack-list">${openIncidents.map((inc) => `<li class="portal-card"><strong>${esc(inc.type)} (${esc(inc.severity)})</strong> · ${esc(inc.event_title || inc.event_id)}<p class="muted">${esc(inc.detail)}</p><p><a href="#/event-mode?event=${encodeURIComponent(inc.event_id)}&section=incidents">Open incident</a></p></li>`).join("")}</ul></section>` : ""}
+    ${isOwner() && openIncidents.length ? `<section class="stack-gap"><h2>Open event incidents</h2><ul class="stack-list">${openIncidents.map((inc) => `<li class="portal-card"><strong>${esc(formatStatus(inc.type))} (${esc(formatStatus(inc.severity))})</strong> · ${esc(inc.event_title || inc.event_id)}<p class="muted">${esc(inc.detail)}</p><p><a href="#/event-mode?event=${encodeURIComponent(inc.event_id)}&section=incidents">Open incident</a></p></li>`).join("")}</ul></section>` : ""}
     <div class="card-grid cols-2 stack-gap">
       <section><h2>Upcoming shifts</h2>${shiftList}<p><a href="#/schedule">Full schedule</a></p></section>
       <section><h2>Open tasks</h2>${taskList}<p><a href="#/tasks">All tasks</a></p></section>
@@ -699,9 +699,9 @@ function printReceipt(row) {
     <p class="muted">Official receipt</p>
     <h1>${esc(row.receipt_no || row.or_number || "OR")}</h1>
     <p>Received from <strong>${esc(row.client_name || "")}</strong></p>
-    <p>Date: ${esc(String(row.received_at || "").slice(0, 10))}<br>
-    Kind: ${esc(row.kind || "")}<br>
-    Method: ${esc(row.method || "")}</p>
+    <p>Date: ${esc(row.received_at ? formatDate(row.received_at) : "—")}<br>
+    Kind: ${esc(formatStatus(row.kind))}<br>
+    Method: ${esc(formatStatus(row.method))}</p>
     <p class="total">Amount: ${money(row.amount)}</p>
     ${row.notes ? `<p>${esc(row.notes)}</p>` : ""}
     ${row.voided_at ? `<p><strong>VOIDED</strong> ${esc(row.voided_at)}</p>` : ""}
@@ -933,14 +933,14 @@ function renderPayments(panel, data) {
         <div data-form-error></div>
         <button class="btn btn-solid" type="submit">Save payment</button>
       </form></details>
-    ${rows.length ? `<div class="table-wrap"><table class="data">
+    ${rows.length ? `<div class="table-wrap stack-cards"><table class="data" data-sales-payments>
       <thead><tr><th>OR</th><th>Client</th><th>Kind</th><th>Amount</th><th>Date</th><th></th></tr></thead>
       <tbody>${rows.map((row) => `<tr>
-        <td class="cell-nowrap">${esc(row.receipt_no || row.or_number || "")}${sampleChip(row)}${row.voided_at ? ' <span class="muted">void</span>' : ""}</td>
+        <td class="cell-nowrap"><span class="document-number"><span class="document-number-text">${esc(row.receipt_no || row.or_number || "")}</span>${sampleChip(row)}${row.voided_at ? ' <span class="muted">Void</span>' : ""}</span></td>
         <td>${esc(row.client_name || "")}</td>
-        <td>${esc(row.kind || "")} · ${esc(row.method || "")}</td>
+        <td><span>${esc([row.kind, row.method].filter(Boolean).map(formatStatus).join(" · ") || "—")}</span></td>
         <td>${money(row.amount)}</td>
-        <td class="cell-nowrap">${esc(String(row.received_at || "").slice(0, 10))}</td>
+        <td class="cell-nowrap">${esc(row.received_at ? formatDate(row.received_at) : "—")}</td>
         <td class="row-actions">
           <button class="btn btn-ghost" type="button" data-print-or="${esc(row.id)}">Print</button>
           ${!row.voided_at ? `<button class="btn btn-ghost" type="button" data-void-pay="${esc(row.id)}">Void</button>` : ""}
