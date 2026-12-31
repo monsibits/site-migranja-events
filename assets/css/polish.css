@@ -829,3 +829,10 @@ details.portal-card[open] > summary::before { transform: rotate(45deg); }
 @media print {
   .per-section table.data thead th { white-space: normal; overflow-wrap: normal; word-break: keep-all; hyphens: manual; }
 }
+
+@media screen and (max-width: 1099px) {
+  .stack-cards table.data[data-my-assignments] tbody tr td > span,
+  .stack-cards table.data[data-shift-roster] tbody tr td > span {
+    flex: 1 1 auto; min-width: 0; text-align: right; overflow-wrap: break-word;
+  }
+}

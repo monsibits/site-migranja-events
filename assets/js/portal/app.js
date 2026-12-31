@@ -1052,14 +1052,14 @@ async function viewSchedule(main = pageMain) {
   const data = await api("/api/shifts");
   const events = canAccess(currentUser.role, "events") ? (await api("/api/events").catch(() => ({ events: [] }))).events || [] : [];
   const rows = (data.shifts || []).map((shift) => {
-    const who = currentUser.role === "staff" ? "" : `<td>${esc(personName(shift))}${sampleMark(shift, personName(shift))}</td>`;
-    const eventLabel = shift.event_title ? `${shift.event_title}${shift.event_venue ? ` · ${shift.event_venue}` : ""}` : "—";
+    const who = currentUser.role === "staff" ? "" : `<td data-label="Staff"><span>${esc(personName(shift))}${sampleMark(shift, personName(shift))}</span></td>`;
+    const eventLabel = shift.event_title ? `${esc(shift.event_title)}${shift.event_venue ? `<br><span class="muted">${esc(shift.event_venue)}</span>` : ""}` : "—";
     return `<tr>
-      <td>${esc(formatDate(shift.date, { month: "short", weekday: "short" }))}</td>
+      <td class="cell-nowrap" data-label="Date">${esc(formatDate(shift.date, { month: "short", weekday: "short" }))}</td>
       ${who}
-      <td>${esc(shift.start)}–${esc(shift.end)}</td>
-      <td>${esc(shift.role || "")}</td>
-      <td>${esc(eventLabel)}</td>
+      <td data-label="Time"><span>${esc(shift.start)}–${esc(shift.end)}</span></td>
+      <td data-label="Assignment"><span>${esc(shift.role || "")}</span></td>
+      <td data-label="Event"><span>${eventLabel}</span></td>
     </tr>`;
   }).join("");
   const whoHead = currentUser.role === "staff" ? "" : "<th>Staff</th>";
@@ -1084,8 +1084,8 @@ async function viewSchedule(main = pageMain) {
   main.innerHTML = `
     <div class="page-head"><div><p class="kicker">Roster</p><h1>${currentUser.role === "staff" ? "Your schedule" : "Staff schedule"}</h1></div></div>
     ${addForm}
-    <div class="table-wrap">
-      <table class="data">
+    <div class="table-wrap stack-cards">
+      <table class="data" data-shift-roster>
         <thead><tr><th>Date</th>${whoHead}<th>Time</th><th>Assignment</th><th>Event</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="5">No shifts yet.</td></tr>`}</tbody>
       </table>
