@@ -1039,10 +1039,10 @@ export async function viewEventSheet(eventId, main = ctx.main) {
       <button class="btn btn-solid" type="submit">Save event sheet</button>
     </form>
     <div class="card-grid cols-2 stack-gap">
-      <section>
+      ${onPreviewHost() && ["owner", "admin"].includes(role()) ? "" : `<section data-legacy-staff>
         <h2>Staff assignment</h2>
         ${shifts.length ? `<ul class="stack-list">${shifts.map((shift) => `<li class="portal-card"><strong>${esc(shift.staff_name || "Staff")}</strong><p class="muted">${esc(shift.role || "")} · ${esc(shift.start)}–${esc(shift.end)}</p>${sampleChip(shift)}</li>`).join("")}</ul>` : `<p class="muted">No staff assigned yet. Add them in <a href="#/schedule">Schedule</a>.</p>`}
-      </section>
+      </section>`}
       <section>
         <h2>Items reserved</h2>
         ${allocations.length ? `<ul class="stack-list">${allocations.map((row) => `<li class="portal-card"><strong>${esc(row.item_name || "Item")}</strong><p class="muted">${esc(row.qty)} ${esc(row.unit || "")}</p></li>`).join("")}</ul>` : `<p class="muted">No inventory reserved. Assign items in <a href="#/inventory?tab=events">Inventory</a>.</p>`}
@@ -1083,6 +1083,10 @@ export async function viewEventSheet(eventId, main = ctx.main) {
     if (!body.coordinator_id) body.coordinator_id = null;
     await api(`/api/events/${id}/sheet`, { method: "PATCH", body });
     await viewEventSheet(id);
+    if (onPreviewHost() && ["owner", "admin"].includes(role())) {
+      const { mountEventStaff } = await import("./scheduling.js");
+      await mountEventStaff(main, id, role());
+    }
   }, main);
 }
 

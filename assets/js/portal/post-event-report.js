@@ -15,8 +15,11 @@ const when = (value) => {
   }
   return formatDateTime(v);
 };
+// Keep dates, times and clock ranges on one line when the report is printed.
+const dateParts = /((?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun),?\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4}(?:,?\s+(?:at\s+)?\d{1,2}:\d{2}(?:\s?[AP]M)?)?|\b\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4}(?:,?\s+(?:at\s+)?\d{1,2}:\d{2}(?:\s?[AP]M)?)?|\b\d{4}-\d{2}-\d{2}\b|\b\d{2}:\d{2}(?:–\d{2}:\d{2})?\b)/gi;
+const reportCell = (value) => String(value ?? "—").split(dateParts).map((part, i) => i % 2 ? `<span class="per-nowrap">${esc(part)}</span>` : esc(part)).join("");
 const table = (headers, rows, empty = "None recorded.") => rows.length
-  ? `<div class="table-wrap"><table class="data"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, index) => `<td data-label="${esc(headers[index])}">${esc(c ?? "—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+  ? `<div class="table-wrap"><table class="data"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, index) => `<td data-label="${esc(headers[index])}">${reportCell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
   : `<p class="muted">${esc(empty)}</p>`;
 const section = (title, summary, body, key = "") => `<section class="portal-card per-section" ${key ? `data-report-section="${esc(key)}"` : ""}><h2>${esc(title)}</h2>${summary ? `<p>${esc(summary)}</p>` : ""}${body}</section>`;
 
@@ -90,14 +93,14 @@ export async function viewPostEventReport(main, user, eventId) {
     <div class="per-stack">
       ${section("Event", "", `<div data-report-status-wrap>${statusHtml(report, pending)}</div>
         <dl class="per-details">
-          <div><dt>Date</dt><dd>${esc(formatDate(e.date, { weekday: "long", month: "long" }))}</dd></div>
+          <div><dt>Date</dt><dd><span class="per-nowrap">${esc(formatDate(e.date, { weekday: "long", month: "long" }))}</span></dd></div>
           <div><dt>Client</dt><dd>${esc(e.client || "—")}</dd></div>
           <div><dt>Venue</dt><dd>${esc(e.venue || "—")}</dd></div>
           <div><dt>Type</dt><dd>${esc(e.type || "—")}</dd></div>
           <div><dt>Guests</dt><dd>${esc(e.headcount ?? "—")}</dd></div>
           <div><dt>Coordinator</dt><dd>${esc(e.coordinator || "—")}</dd></div>
           <div><dt>Event status</dt><dd>${esc(e.status)}</dd></div>
-        </dl><p class="muted">All times are Manila time. Report generated ${esc(when(report.generated_at))}.</p>`, "event")}
+        </dl><p class="muted">All times are Manila time. Report generated <span class="per-nowrap">${esc(when(report.generated_at))}</span>.</p>`, "event")}
       ${section("Staff and attendance", `${report.staff.total} assigned · ${report.staff.on_time} on time · ${report.staff.late} late · ${report.staff.not_clocked_in} not clocked in`,
         table(["Staff", "Role", "Date", "Call time – end", "Clock-in", "Clock-out"], report.staff.items.map((s) => [s.staff_name, s.role || "—", formatDate(s.date, { month: "short" }), `${s.call_time}–${s.end_time}`, `${s.attendance.label}${s.attendance.clock_in ? ` · ${s.attendance.clock_in}` : ""}`, s.attendance.clock_out || "—"])), "staff")}
       ${section("Run sheet", `${report.run_sheet.completed} of ${report.run_sheet.total} completed`,
@@ -127,6 +130,7 @@ export async function viewPostEventReport(main, user, eventId) {
           <div><dt>Profit</dt><dd><strong>${money(f.profit.profit_cents)}</strong></dd></div>
         </dl>` : "<p>Event profit is not available for this event.</p>", "profit") : ""}
       ${manager ? section("Internal feedback", "", `<p>${fb.rating ? `Rating: ${esc(fb.rating)} of 5` : "No rating recorded."}</p><p class="per-note">${esc(fb.note || "No feedback note recorded.")}</p>
+        ${fb.saved_by ? `<p class="muted" data-feedback-saved-by>Saved by ${esc(fb.saved_by)}${fb.updated_at ? ` · <span class="per-nowrap">${esc(when(fb.updated_at))}</span>` : ""}</p>` : ""}
         ${offlineAt ? "" : `<form class="portal-form stack-gap per-no-print" data-report-feedback>
           <div class="field"><label for="per-rating">Rating (optional)</label><select id="per-rating" name="rating"><option value="">No rating</option>${[1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${Number(fb.rating) === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
           <div class="field"><label for="per-note">Feedback note (optional, internal only)</label><textarea id="per-note" name="note" rows="3" maxlength="2000">${esc(fb.note || "")}</textarea></div>

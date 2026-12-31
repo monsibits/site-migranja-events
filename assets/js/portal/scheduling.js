@@ -16,15 +16,15 @@ function statusChip(a) {
 
 function rosterTable(roster, { showStaff = true, actions = false } = {}) {
   if (!roster.length) return `<p class="muted">No staff assigned yet.</p>`;
-  return `<div class="table-wrap"><table class="data" data-event-roster>
+  return `<div class="table-wrap roster-wrap"><table class="data" data-event-roster>
     <thead><tr>${showStaff ? "<th>Staff</th>" : ""}<th>Role</th><th>Date</th><th>Call time – end</th><th>Clock-in</th>${actions ? "<th></th>" : ""}</tr></thead>
     <tbody>${roster.map((a) => `<tr data-assignment="${esc(a.id)}">
-      ${showStaff ? `<td>${esc(a.staff_name)}</td>` : ""}
-      <td>${esc(a.role || "—")}</td>
-      <td class="cell-nowrap">${esc(day(a.date))}</td>
-      <td class="cell-nowrap">${span(a)}</td>
-      <td>${statusChip(a)}${a.leave_warning ? `<br><span class="muted" data-leave-warning>${esc(a.leave_warning)}</span>` : ""}</td>
-      ${actions ? `<td class="row-actions"><button class="btn btn-ghost" type="button" data-edit-assignment="${esc(a.id)}">Edit</button><button class="btn btn-ghost" type="button" data-remove-assignment="${esc(a.id)}">Remove</button></td>` : ""}
+      ${showStaff ? `<td data-label="Staff">${esc(a.staff_name)}</td>` : ""}
+      <td data-label="Role">${esc(a.role || "—")}</td>
+      <td class="cell-nowrap" data-label="Date">${esc(day(a.date))}</td>
+      <td class="cell-nowrap" data-label="Call time – end">${span(a)}</td>
+      <td data-label="Clock-in"><span class="roster-clock">${statusChip(a)}${a.leave_warning ? `<span class="muted roster-leave" data-leave-warning>${esc(a.leave_warning)}</span>` : ""}</span></td>
+      ${actions ? `<td class="row-actions" data-label="Actions"><button class="btn btn-ghost" type="button" data-edit-assignment="${esc(a.id)}">Edit</button><button class="btn btn-ghost" type="button" data-remove-assignment="${esc(a.id)}">Remove</button></td>` : ""}
     </tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -90,6 +90,7 @@ export async function mountEventStaff(main, eventId, role) {
     }));
   };
   draw();
+  main.querySelector("[data-legacy-staff]")?.remove();
   const reportLink = document.createElement("p");
   reportLink.innerHTML = `<a class="oversight-link" href="#/post-event-report?event=${encodeURIComponent(eventId)}">Post-event report</a>`;
   const jobs = [...main.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === "Housekeeping jobs");
